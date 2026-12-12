@@ -58,8 +58,8 @@ else
   vmssh "echo $pass | sudo -S cat /var/lib/sops-nix/key.txt 2>/dev/null" >/dev/null 2>&1 || true
   rec="$(vmssh "echo $pass | sudo -S journalctl -u sops-keygen --no-pager 2>/dev/null | grep -oE 'age1[a-z0-9]+' | tail -1" 2>/dev/null | tr -d '[:space:]')"
   echo "RECIPIENT=$rec"
-  echo "    next: put that in .sops.yaml, run 'sops updatekeys secrets/secrets.yaml' where the old key is,"
-  echo "          commit+push, then run this script again (same disk)."
+  echo "==> restarting sops with this machine's key"
+  vmssh "echo $pass | sudo -S mainframe-secrets" 2>&1 | sed -E 's/^\[sudo\] .*//' || true
 fi
 
 echo
