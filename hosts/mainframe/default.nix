@@ -1,5 +1,18 @@
 { config, lib, pkgs, ... }:
 
+let
+  # the age/ssh recipient this repo's secrets are encrypted to, read from .sops.yaml
+  sopsPubkey =
+    "ssh-ed25519 "
+    + lib.last (
+      lib.splitString " " (
+        lib.findFirst (l: lib.hasInfix "ssh-ed25519" l) "" (
+          lib.splitString "\n" (builtins.readFile ../../.sops.yaml)
+        )
+      )
+    );
+in
+
 {
   imports = [
     ./hardware.nix
@@ -161,6 +174,18 @@
         fi
         install -m 600 -o top -g users "$tmp" "$key"
         echo "key installed"
+      fi
+
+      # refuse to pretend: the key must be the one secrets.yaml was encrypted to
+      actual="$(${pkgs.openssh}/bin/ssh-keygen -y -f "$key" 2>/dev/null | cut -d" " -f1,2 || true)"
+      if [ "$actual" != "${sopsPubkey}" ]; then
+        echo
+        echo "WARNING: this is not the key these secrets were encrypted to." >&2
+        echo "  installed: $actual" >&2
+        echo "  expected:  ${sopsPubkey}" >&2
+        echo "sops will fail with '0 successful groups required, got 0'." >&2
+        echo "Install the right one: sudo mainframe-secrets /path/to/sops-mainframe" >&2
+        exit 2
       fi
 
       if systemctl cat sops-install-secrets.service >/dev/null 2>&1; then
