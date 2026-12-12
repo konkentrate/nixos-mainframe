@@ -149,24 +149,39 @@ in
     (pkgs.writeShellScriptBin "mainframe-secrets" ''
       set -euo pipefail
       key=/home/top/.ssh/sops-mainframe
+      expected="${sopsPubkey}"
+      ssh-keygen="${pkgs.openssh}/bin/ssh-keygen"
 
-      if [ "$(id -u)" -ne 0 ]; then
-        echo "run me with sudo" >&2
-        exit 1
-      fi
+      if [ "$(id -u)" -ne 0 ]; then echo "run me with sudo" >&2; exit 1; fi
+
+      force=0; src=""
+      for a in "$@"; do
+        case "$a" in
+          --force|-f) force=1 ;;
+          *) src="$a" ;;
+        esac
+      done
+
+      pubkey() { "$ssh-keygen" -y -f "$1" 2>/dev/null | cut -d" " -f1,2 || true; }
 
       install -d -m 700 -o top -g users /home/top/.ssh
 
-      if [ $# -ge 1 ]; then
-        src="$1"
+      if [ -n "$src" ]; then
         install -m 600 -o top -g users "$src" "$key"
         echo "installed key from $src"
-      elif [ -s "$key" ]; then
-        echo "key already present at $key"
+      elif [ -s "$key" ] && [ "$force" -eq 0 ]; then
+        if [ "$(pubkey "$key")" = "$expected" ]; then
+          echo "correct key already present at $key"
+        else
+          echo "a key exists at $key but it is NOT the one these secrets use:" >&2
+          echo "  present:  $(pubkey "$key")" >&2
+          echo "  expected: $expected" >&2
+          echo "replace it with: sudo mainframe-secrets --force   (paste), or --force /path" >&2
+          exit 2
+        fi
       else
         echo "Paste the sops private key (the whole block, BEGIN..END), then press Ctrl-D:"
-        tmp="$(mktemp)"
-        trap 'rm -f "$tmp"' EXIT
+        tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
         cat > "$tmp"
         if ! grep -q "PRIVATE KEY" "$tmp"; then
           echo "that does not look like a private key — aborting" >&2
@@ -176,15 +191,13 @@ in
         echo "key installed"
       fi
 
-      # refuse to pretend: the key must be the one secrets.yaml was encrypted to
-      actual="$(${pkgs.openssh}/bin/ssh-keygen -y -f "$key" 2>/dev/null | cut -d" " -f1,2 || true)"
-      if [ "$actual" != "${sopsPubkey}" ]; then
-        echo
+      actual="$(pubkey "$key")"
+      if [ "$actual" != "$expected" ]; then
+        echo >&2
         echo "WARNING: this is not the key these secrets were encrypted to." >&2
         echo "  installed: $actual" >&2
-        echo "  expected:  ${sopsPubkey}" >&2
-        echo "sops will fail with '0 successful groups required, got 0'." >&2
-        echo "Install the right one: sudo mainframe-secrets /path/to/sops-mainframe" >&2
+        echo "  expected:  $expected" >&2
+        echo "sops would fail with '0 successful groups required, got 0'." >&2
         exit 2
       fi
 
@@ -192,18 +205,14 @@ in
         systemctl restart sops-install-secrets
         sleep 1
         echo "--- /run/secrets ---"
-        ls -1 /run/secrets 2>/dev/null || echo "(empty — wrong key?)"
+        ls -1 /run/secrets 2>/dev/null || echo "(empty)"
       else
         echo "no sops secrets in this build: enable a module that needs them"
-        echo "(ingress / ai / media / agents / ops) — the key is in place for when you do."
       fi
 
-      for u in searx-init authelia-main; do
-        systemctl restart "$u" 2>/dev/null || true
-      done
+      for u in searx-init authelia-main; do systemctl restart "$u" 2>/dev/null || true; done
       for u in deadlook pichamber llama-swap torsher; do
-        runuser -u top -- env XDG_RUNTIME_DIR=/run/user/1000 \
-          systemctl --user restart "$u" 2>/dev/null || true
+        runuser -u top -- env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user restart "$u" 2>/dev/null || true
       done
       echo "done — check: systemctl --failed"
     '')
