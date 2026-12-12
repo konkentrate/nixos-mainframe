@@ -157,7 +157,7 @@
       for u in searx-init authelia-main; do
         systemctl restart "$u" 2>/dev/null || true
       done
-      for u in deadlook pichamber torsher; do
+      for u in deadlook pichamber llama-swap torsher; do
         runuser -u top -- env XDG_RUNTIME_DIR=/run/user/1000 \
           systemctl --user restart "$u" 2>/dev/null || true
       done

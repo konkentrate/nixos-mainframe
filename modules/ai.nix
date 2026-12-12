@@ -12,7 +12,11 @@
 
 {
   sops.secrets."searx/env" = { };
-  sops.secrets."llama-swap/env" = { };
+  # rootless podman reads this as `top`, so it cannot be root-only
+  sops.secrets."llama-swap/env" = {
+    owner = "top";
+    mode = "0400";
+  };
 
   # bind-mount sources must exist before the containers start
   systemd.tmpfiles.rules = [

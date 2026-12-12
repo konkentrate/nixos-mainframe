@@ -2,7 +2,10 @@
 { config, lib, pkgs, ... }:
 
 {
-  sops.secrets."deadlook/env" = { };
+  sops.secrets."deadlook/env" = {
+    owner = "top"; # rootless podman reads it as top
+    mode = "0400";
+  };
 
   systemd.tmpfiles.rules = [ "d /home/top/.local/state/deadlook 0755 top users -" ];
 

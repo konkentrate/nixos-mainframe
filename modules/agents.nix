@@ -22,7 +22,10 @@ let
 in
 
 {
-  sops.secrets."pichamber/env" = { };
+  sops.secrets."pichamber/env" = {
+    owner = "top"; # rootless podman reads it as top
+    mode = "0400";
+  };
 
   systemd.tmpfiles.rules = [
     "d /home/top/.local/state/pichamber 0755 top users -"
