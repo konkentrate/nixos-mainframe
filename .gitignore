@@ -3,3 +3,4 @@ result-*
 *.hm-bak
 .direnv
 automount/
+*.qcow2
