@@ -54,6 +54,9 @@
     };
   };
 
+  # without /run/secrets it fails and retries; keep the console readable
+  systemd.services.authelia-main.serviceConfig.RestartSec = lib.mkForce "10s";
+
   # ------------------------------------------------------------------ Authelia
   services.authelia.instances.main = {
     enable = true;

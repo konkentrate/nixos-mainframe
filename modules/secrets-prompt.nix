@@ -9,13 +9,15 @@
   systemd.services.sops-key-prompt = {
     description = "Ask for the sops private key (first boot only)";
     wantedBy = [ "multi-user.target" ];
-    before = [ "getty@tty1.service" ];
-    conflicts = [ "getty@tty1.service" ];
+    # /dev/console is whichever console is active: tty1 with a display,
+    # ttyS0 under `-nographic`. Both getties step aside while we ask.
+    before = [ "getty@tty1.service" "serial-getty@ttyS0.service" ];
+    conflicts = [ "getty@tty1.service" "serial-getty@ttyS0.service" ];
     unitConfig.ConditionPathExists = "!/home/top/.ssh/sops-mainframe";
 
     serviceConfig = {
       Type = "oneshot";
-      TTYPath = "/dev/tty1";
+      TTYPath = "/dev/console";
       StandardInput = "tty";
       StandardOutput = "tty";
       StandardError = "tty";
