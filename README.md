@@ -66,45 +66,42 @@ sops -d secrets/secrets.yaml       # inspect
 **Keep a copy of that key outside the machine.** It cannot be regenerated; without it the
 encrypted secrets are unrecoverable.
 
-### 1. Before wiping the old system
+### The key
 
-The key lives on the machine you are about to erase. Get a copy off it first — from your laptop:
+One file: `sops-mainframe`, an ed25519 key. Its public half is the recipient in `.sops.yaml`; the
+private half is what decrypts `secrets/secrets.yaml`. Keep it in your password manager — it
+cannot be regenerated.
 
-```bash
-scp -O mainframe:~/.ssh/sops-mainframe ~/sops-mainframe
-```
-
-and put it in your password manager. If the old system is already gone and you have no copy, the
-encrypted secrets are unrecoverable: delete `secrets/secrets.yaml`'s contents and start over.
-
-### 2. After installing, put the key on the new system
-
-Either copy it over from the laptop that holds it (VM: add `-P 2222`, use `top@127.0.0.1`):
+**Fresh start / rotation** (from scratch, on your machine):
 
 ```bash
-scp ~/sops-mainframe mainframe:
-ssh mainframe 'mkdir -p ~/.ssh && mv ~/sops-mainframe ~/.ssh/ \
-  && chmod 600 ~/.ssh/sops-mainframe \
-  && sudo systemctl restart sops-install-secrets && sudo ls /run/secrets'
+ssh-keygen -t ed25519 -N "" -C sops-mainframe -f ~/sops-mainframe
+cat ~/sops-mainframe.pub                 # paste into .sops.yaml
+sops updatekeys secrets/secrets.yaml     # re-encrypt to the new recipient
 ```
 
-or, sitting on the new machine (console or SSH), use the built-in helper — it asks for the key,
-installs it with the right owner and mode, restarts sops and the units that depend on it:
+**Test VM** — one command does build, boot, key install and verification:
 
 ```bash
-sudo mainframe-secrets                 # paste the key, then Ctrl-D
+SOPS_KEY=~/sops-mainframe ./scripts/vm.sh
 ```
 
-It also takes a file: `sudo mainframe-secrets /path/to/sops-mainframe`.
-
-or seed it during the install, so the first boot already has secrets:
+**Real machine** — seed it at install time, so the first boot already has secrets:
 
 ```bash
 mkdir -p seed/.ssh && cp ~/sops-mainframe seed/.ssh/ && chmod 600 seed/.ssh/sops-mainframe
 nixos-anywhere --flake .#mainframe --extra-files ./seed ... root@mainframe
 ```
 
-### 3. Restart what started before the key existed
+or install it after boot, in one command that verifies the key is the right one:
+
+```bash
+sudo mainframe-secrets                    # paste, Ctrl-D
+sudo mainframe-secrets /tmp/sops-mainframe
+sudo mainframe-secrets --force            # replace a wrong key
+```
+
+### If services were already failing
 
 ```bash
 sudo systemctl restart searx-init authelia-main
