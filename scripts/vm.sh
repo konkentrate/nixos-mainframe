@@ -47,9 +47,14 @@ done
 echo -n "==> waiting for first-boot secrets"
 for _ in $(seq 1 60); do
   state="$(vmssh "echo $pass | sudo -S systemctl is-active mainframe-secrets 2>/dev/null" | tr -d '[:space:]')"
-  [ "$state" = "active" ] && { echo " done"; break; }
+  if [ "$state" = "active" ]; then echo " done"; break; fi
+  if [ "$state" = "failed" ]; then
+    echo " FAILED"
+    vmssh "echo $pass | sudo -S journalctl -u mainframe-secrets -n 10 --no-pager 2>/dev/null | tail -6" || true
+    break
+  fi
   echo -n "."; sleep 2
-done
+done || true
 
 echo "==> first-boot credentials (also in /root/mainframe-credentials.txt)"
 vmssh "echo $pass | sudo -S cat /root/mainframe-credentials.txt 2>/dev/null" | sed 's/^/    /' || true
