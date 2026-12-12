@@ -4,9 +4,6 @@
   imports = [
     ./hardware.nix
     ./disko.nix
-    ./nvidia.nix
-    ./modes.nix
-    ./snapshots.nix
   ];
 
   # Set once at install time, never change it.
@@ -110,47 +107,12 @@
     dockerCompat = false;
   };
 
-  # ---------------------------------------------------------------- test VM
-  # Only used by `system.build.vm` (build-vm). Harmless on metal.
-  # Reaches the VM from the LAN: ssh :2222, cockpit :9091, https :10443.
-  virtualisation.vmVariant = {
-    virtualisation = {
-      graphics = false;
-      memorySize = 4096;
-      diskSize = 40960; # images need room: llama-swap CUDA + torsher
-      forwardPorts = [
-        { from = "host"; host.port = 2222; guest.port = 22; }
-        { from = "host"; host.port = 9091; guest.port = 9090; }
-        { from = "host"; host.port = 10443; guest.port = 443; }
-      ];
-    };
-  };
-
   # ---------------------------------------------------------------- secrets
   sops = {
     defaultSopsFile = ../../secrets/secrets.yaml;
     # SSH key used as an age identity; copy it to your password manager
     age.sshKeyPaths = [ "/home/top/.ssh/sops-mainframe" ];
   };
-
-  # ---------------------------------------------------------------- hardware bits
-  hardware.graphics = {
-    enable = true;
-    enable32Bit = true; # steam / proton
-  };
-
-  services.pipewire = {
-    enable = true;
-    alsa.enable = true;
-    pulse.enable = true;
-  };
-
-  hardware.bluetooth.enable = true;
-  hardware.steam-hardware.enable = true; # udev + uinput for Steam Input
-  hardware.xpadneo.enable = true; # 8BitDo / xbox-style pads over bluetooth
-
-  programs.steam.enable = true;
-  programs.gamescope.enable = true;
 
   # ---------------------------------------------------------------- locale
   time.timeZone = "Europe/Vienna";

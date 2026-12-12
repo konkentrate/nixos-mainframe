@@ -6,6 +6,25 @@
 { config, lib, pkgs, ... }:
 
 {
+  # everything Steam needs, only installed when this module is enabled
+  hardware.graphics = {
+    enable = true;
+    enable32Bit = true; # proton
+  };
+  hardware.bluetooth.enable = true; # 8BitDo over BT
+  hardware.steam-hardware.enable = true; # udev + uinput for Steam Input
+  hardware.xpadneo.enable = true;
+
+  services.pipewire = {
+    enable = true;
+    alsa.enable = true;
+    pulse.enable = true;
+  };
+
+  programs.steam.enable = true;
+  programs.gamescope.enable = true;
+  environment.systemPackages = [ pkgs.lutris ];
+
   # Boot stays headless: greetd is wanted by graphical.target only.
   systemd.defaultUnit = lib.mkForce "multi-user.target";
 
@@ -33,5 +52,4 @@
   # Steam must exist for the session's user; programs.steam.enable adds it.
   # Non-Steam/torrented games: install via lutris or protontricks, then add
   # the resulting executable as a Steam shortcut so Game Mode can launch it.
-  environment.systemPackages = [ pkgs.lutris ];
 }
