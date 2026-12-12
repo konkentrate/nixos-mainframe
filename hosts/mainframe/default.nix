@@ -92,6 +92,13 @@
 
   security.sudo.wheelNeedsPassword = true;
 
+  # home-manager's activation refuses to run without a profile directory
+  # (activation-init.sh: "Could not find suitable profile directory")
+  systemd.tmpfiles.rules = [
+    "d /home/top/.local/state/nix/profiles 0755 top users -"
+    "d /home/top/.local/state/home-manager 0755 top users -"
+  ];
+
   # ---------------------------------------------------------------- containers
   virtualisation.podman = {
     enable = true;
