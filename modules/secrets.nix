@@ -21,7 +21,8 @@
     script = ''
       set -eu
       S=/var/lib/secrets
-      install -d -m 700 "$S" "$S/authelia"
+      install -d -m 0755 "$S"          # services must traverse this
+      install -d -m 0750 "$S/authelia"
       rnd() { ${pkgs.openssl}/bin/openssl rand -hex 32; }
       pass() { ${pkgs.openssl}/bin/openssl rand -base64 24 | tr -d '/+=' | cut -c1-20; }
 
@@ -54,8 +55,10 @@ EOF
       printf 'DEFAULT_ACCOUNT_ID=%s\n'    "$DEAD"    > "$S/deadlock.env"
       printf 'LLAMAMPERE_API_KEY=%s\n'    "$LLAMA"   > "$S/llama-swap.env"
 
-      chmod 600 "$S"/*.env "$S"/authelia/*
-      chmod 700 "$S"/authelia
+      # per consumer: authelia reads its own files, rootless podman reads env files as top
+      chmod 600 "$S"/authelia/* "$S"/*.env
+      chown -R authelia-main: "$S"/authelia
+      chown top: "$S"/*.env
 
       cat > /root/mainframe-credentials.txt <<EOF
 Mainframe credentials (generated on first boot)
