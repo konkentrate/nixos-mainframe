@@ -44,6 +44,13 @@ for _ in $(seq 1 90); do
   echo -n "."; sleep 2
 done
 
+echo -n "==> waiting for first-boot secrets"
+for _ in $(seq 1 60); do
+  state="$(vmssh "echo $pass | sudo -S systemctl is-active mainframe-secrets 2>/dev/null" | tr -d '[:space:]')"
+  [ "$state" = "active" ] && { echo " done"; break; }
+  echo -n "."; sleep 2
+done
+
 echo "==> first-boot credentials (also in /root/mainframe-credentials.txt)"
 vmssh "echo $pass | sudo -S cat /root/mainframe-credentials.txt 2>/dev/null" | sed 's/^/    /' || true
 
