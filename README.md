@@ -140,6 +140,14 @@ systemctl --user --failed
 journalctl -u <unit> -n 50 --no-pager
 ```
 
+Validating a service's config without booting anything (works for Authelia, Caddy, SearXNG):
+
+```bash
+SYS=$(nix build --no-link --print-out-paths .#nixosConfigurations.mainframe.config.system.build.toplevel)
+grep ExecStart $SYS/etc/systemd/system/authelia-main.service     # → the generated config path
+# run that binary with dummy secret files in AUTHELIA_*_FILE and watch it start
+```
+
 Known first-boot quirks: `home-manager-top` can hit its 90 s timeout (raise
 `TimeoutStartSec`), NVIDIA CDI needs the driver loaded, and Caddy needs ports 80/443 forwarded
 for certificates.

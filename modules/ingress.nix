@@ -69,7 +69,6 @@
 
     settings = {
       theme = "dark";
-      default_redirection_url = "https://tor.top-industries.org";
 
       server = {
         address = "tcp://127.0.0.1:9091";
@@ -99,6 +98,7 @@
           name = "authelia_session";
           domain = "top-industries.org";
           authelia_url = "https://auth.top-industries.org";
+          default_redirection_url = "https://tor.top-industries.org"; # per cookie, not global
           same_site = "lax";
           inactivity = "1 hour";
           expiration = "24 hours";
