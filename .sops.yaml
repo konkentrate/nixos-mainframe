@@ -1,0 +1,20 @@
+# Decrypts secrets/secrets.yaml.
+#
+# The identity is a dedicated SSH key used as an age identity. Keep a copy in
+# your password manager: if the box is reinstalled and the key only existed
+# there, every secret is lost — the one thing git cannot back up.
+#
+# This one is an SSH ed25519 key, which sops accepts as an age identity — no
+# extra tooling needed:
+#   ssh-keygen -t ed25519 -N "" -C sops-mainframe -f ~/.ssh/sops-mainframe
+# The public key is the recipient below; the private key stays at
+# /home/top/.ssh/sops-mainframe and MUST be copied to your password manager.
+# After a reinstall, restore it there before the first rebuild.
+keys:
+  - &mainframe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDf10S8B+X4ST/TwdCOWxiEkJkfTfzKaR/12pEZ1uqDO
+
+creation_rules:
+  - path_regex: secrets/[^/]+\.yaml$
+    key_groups:
+      - age:
+          - *mainframe

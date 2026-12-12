@@ -1,0 +1,35 @@
+{ config, lib, pkgs, ... }:
+
+{
+  # RTX 3060 x2 + Vega iGPU. The iGPU drives the console; both 3060s are
+  # compute/gaming. NVIDIA open modules are fine on Ampere.
+  services.xserver.videoDrivers = [ "nvidia" ];
+
+  hardware.nvidia = {
+    modesetting.enable = true;
+    open = true;
+    nvidiaSettings = false;
+    package = config.boot.kernelPackages.nvidiaPackages.stable;
+  };
+
+  # Generates /var/run/cdi/nvidia.yaml — the `--device nvidia.com/gpu=all`
+  # that llama-swap and torsher rely on.
+  hardware.nvidia-container-toolkit.enable = true;
+
+  boot.kernelParams = [ "nvidia-drm.modeset=1" ];
+
+  # Optional: cap both cards. ~5% throughput for flatter power spikes
+  # and a quieter box during 24/7 inference.
+  systemd.services.nvidia-power-cap = {
+    description = "Cap RTX 3060 power limit";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "nvidia-persistenced.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      ${config.hardware.nvidia.package}/bin/nvidia-smi -pl 150 || true
+    '';
+  };
+}
