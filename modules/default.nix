@@ -10,6 +10,7 @@
     # ./agents.nix       # PiChamber
     # ./ops.nix          # Cockpit + Deadlook
     # ./snapshots.nix    # btrfs snapshots + monthly scrub
+    # ./secrets-prompt.nix  # ask for the sops key on tty1 at first boot
     # ./vm-test.nix      # QEMU test-VM settings (ssh :2222, cockpit :9091)
   ];
 }
