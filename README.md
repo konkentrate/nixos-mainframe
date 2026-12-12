@@ -117,7 +117,8 @@ systemctl --user restart deadlook pichamber      # as top, XDG_RUNTIME_DIR=/run/
 passwd                    # bootstrap password is "changeme"
 ```
 
-The sops key must be in place before services can start — see step 2 of [Secrets](#secrets).
+Then install the sops key — `sudo mainframe-secrets` (prompted by the login motd) or seed it
+during the install, see [Secrets](#secrets). Until then, every service that reads a secret fails.
 
 Then per service: torsher → add trackers in its setup; llama-swap → write `/srv/llm/config.yaml`
 and fetch models/engines into `/srv/llm/{models,engines}`.
