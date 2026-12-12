@@ -156,11 +156,15 @@
         echo "key installed"
       fi
 
-      systemctl restart sops-install-secrets
-      sleep 1
-      echo "--- /run/secrets ---"
-      sudo -u top systemctl is-active sops-install-secrets || true
-      ls -1 /run/secrets 2>/dev/null || echo "(empty — key wrong?)"
+      if systemctl cat sops-install-secrets.service >/dev/null 2>&1; then
+        systemctl restart sops-install-secrets
+        sleep 1
+        echo "--- /run/secrets ---"
+        ls -1 /run/secrets 2>/dev/null || echo "(empty — wrong key?)"
+      else
+        echo "no sops secrets in this build: enable a module that needs them"
+        echo "(ingress / ai / media / agents / ops) — the key is in place for when you do."
+      fi
 
       for u in searx-init authelia-main; do
         systemctl restart "$u" 2>/dev/null || true
