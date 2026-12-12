@@ -46,6 +46,37 @@ nix flake check
 nixos-rebuild build-vm --flake .#mainframe
 ```
 
+## Test in a VM first
+
+On any Linux box with Nix and KVM (`ls /dev/kvm`):
+
+```bash
+git clone git@github.com:konkentrate/nixos-mainframe.git
+cd nixos-mainframe
+
+nix flake check                                   # evaluate everything
+nixos-rebuild build-vm --flake .#mainframe         # build the system as a VM
+./result/bin/run-mainframe-vm                     # boot it; log in as root
+```
+
+Inside the VM:
+
+```bash
+systemctl --failed                    # expect nvidia/greetd/gamescope failures: no GPU
+systemctl --user list-units 'container-*'
+journalctl -b -u caddy --no-pager | tail
+```
+
+Then test the *install* path — disko + `nixos-install` on a scratch disk:
+
+```bash
+nix run github:nix-community/nixos-anywhere -- --flake .#mainframe --vm-test
+```
+
+`nixos-anywhere` is also how the real install works: it kexecs a NixOS installer into
+RAM over SSH, runs `disko`, installs, and reboots. No physical access needed — but if it
+dies halfway you need the USB stick, so test it here first.
+
 ## Deploy
 
 Three paths, in increasing order of commitment.
