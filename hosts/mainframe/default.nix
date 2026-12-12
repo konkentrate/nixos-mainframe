@@ -78,6 +78,10 @@
     # first-login password, change it with `passwd` — it is visible in the store
     initialPassword = "changeme";
 
+    # run the systemd *user* manager without an interactive login:
+    # home-manager activation and every rootless quadlet are user units
+    linger = true;
+
     openssh.authorizedKeys.keys = [
       # carried over from the current install so existing access keeps working —
       # replace/add your laptop and phone keys here
