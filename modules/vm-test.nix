@@ -4,10 +4,15 @@
 #   ./result/bin/run-Mainframe-vm -nographic
 #
 # Ports from the LAN: ssh :2222, cockpit :9091, https :10443.
-{ ... }:
+{ config, lib, ... }:
 
 {
   virtualisation.vmVariant = {
+    # Home Manager's activation hogs the user manager for minutes in QEMU,
+    # which makes logins (console and SSH) hang. Run it by hand instead:
+    #   sudo systemctl start home-manager-top
+    systemd.services.home-manager-top.wantedBy = lib.mkForce [ ];
+
     virtualisation = {
       graphics = false;
       memorySize = 4096;
