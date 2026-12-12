@@ -113,6 +113,9 @@
 
   # ---------------------------------------------------------------- secrets
   sops = {
+    # install secrets from a systemd unit instead of an activation script:
+    # it can be restarted after the key is dropped in (mainframe-secrets)
+    useSystemdActivation = true;
     defaultSopsFile = ../../secrets/secrets.yaml;
     # SSH key used as an age identity; copy it to your password manager
     age.sshKeyPaths = [ "/home/top/.ssh/sops-mainframe" ];
