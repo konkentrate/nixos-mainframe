@@ -26,6 +26,7 @@ in
     "z /var/lib/secrets/pichamber.env 0640 top users -"
     "d /home/top/.local/state/pichamber 0755 top users -"
     "d /home/top/.local/state/pichamber/config 0755 top users -"
+    "d /home/top/.pi 0755 top users -"
     "d /home/top/.pi/agent 0755 top users -"
   ];
 

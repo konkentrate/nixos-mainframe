@@ -5,6 +5,7 @@
 {
   systemd.tmpfiles.rules = [
     "d /home/top/.local/state/torsher 0755 top users -"
+    "d /srv/media 0755 top users -"
     "d /srv/media/library 0755 top users -"
     "d /srv/media/downloads/torsher 0755 top users -"
   ];
