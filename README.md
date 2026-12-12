@@ -88,16 +88,14 @@ ssh mainframe 'mkdir -p ~/.ssh && mv ~/sops-mainframe ~/.ssh/ \
   && sudo systemctl restart sops-install-secrets && sudo ls /run/secrets'
 ```
 
-or, if you are already sitting on the new machine (console or SSH), paste it in:
+or, sitting on the new machine (console or SSH), use the built-in helper — it asks for the key,
+installs it with the right owner and mode, restarts sops and the units that depend on it:
 
 ```bash
-mkdir -p ~/.ssh && chmod 700 ~/.ssh
-cat > ~/.ssh/sops-mainframe <<'EOF'
-<paste the whole private key here, including the BEGIN/END lines>
-EOF
-chmod 600 ~/.ssh/sops-mainframe
-sudo systemctl restart sops-install-secrets && sudo ls /run/secrets
+sudo mainframe-secrets                 # paste the key, then Ctrl-D
 ```
+
+It also takes a file: `sudo mainframe-secrets /path/to/sops-mainframe`.
 
 or seed it during the install, so the first boot already has secrets:
 
