@@ -16,6 +16,12 @@
   # that llama-swap and torsher rely on.
   hardware.nvidia-container-toolkit.enable = true;
 
+  # qemu-vm.nix force-overrides services.xserver.videoDrivers to ["modesetting"]
+  # when building the VM variant, which trips the toolkit's "nvidia driver
+  # required" assertion there. The driver *is* configured above; this only
+  # silences that check for the `system.build.vm` path.
+  hardware.nvidia-container-toolkit.suppressNvidiaDriverAssertion = true;
+
   boot.kernelParams = [ "nvidia-drm.modeset=1" ];
 
   # Optional: cap both cards. ~5% throughput for flatter power spikes
