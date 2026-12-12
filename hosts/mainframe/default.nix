@@ -2,10 +2,10 @@
 
 let
   # the age/ssh recipient this repo's secrets are encrypted to, read from .sops.yaml
-  sopsPubkey =
-    lib.removePrefix "  - &mainframe " (
-      lib.findFirst (l: lib.hasInfix "age1" l) "" (
-        lib.splitString "\n" (builtins.readFile ../../.sops.yaml)
+  sopsRecipients =
+    lib.concatStringsSep " " (
+      map (part: "age1" + lib.head (lib.splitString "\n" part)) (
+        lib.tail (lib.splitString "age1" (builtins.readFile ../../.sops.yaml))
       )
     );
 in
@@ -165,7 +165,7 @@ in
     (pkgs.writeShellScriptBin "mainframe-secrets" ''
       set -euo pipefail
       key=/var/lib/sops-nix/key.txt
-      expected="${sopsPubkey}"
+      recipients="${sopsRecipients}"
       keygen="${pkgs.age}/bin/age-keygen"
 
       if [ "$(id -u)" -ne 0 ]; then echo "run me with sudo" >&2; exit 1; fi
@@ -197,18 +197,21 @@ in
       fi
 
       actual="$("$keygen" -y "$key" 2>/dev/null || echo none)"
-      if [ "$actual" != "$expected" ]; then
-        echo >&2
-        echo "this key does not match the recipient these secrets were encrypted to:" >&2
-        echo "  this machine:  $actual" >&2
-        echo "  expected:      $expected" >&2
-        echo >&2
-        echo "two ways forward:" >&2
-        echo "  a) use this machine's key: add the line above to .sops.yaml," >&2
-        echo "     run 'sops updatekeys secrets/secrets.yaml', rebuild." >&2
-        echo "  b) provide the right key: sudo mainframe-secrets /path/to/key" >&2
-        exit 2
-      fi
+      case " $recipients " in
+        *" $actual "*) ;;
+        *)
+          echo >&2
+          echo "this machine's key is not one of the recipients in .sops.yaml:" >&2
+          echo "  this machine: $actual" >&2
+          echo "  accepted:" >&2
+          for r in $recipients; do echo "    $r" >&2; done
+          echo >&2
+          echo "either add the first line to .sops.yaml and run" >&2
+          echo "  sops updatekeys secrets/secrets.yaml" >&2
+          echo "or install the right key: sudo mainframe-secrets /path/to/key" >&2
+          exit 2
+          ;;
+      esac
 
       if systemctl cat sops-install-secrets.service >/dev/null 2>&1; then
         systemctl restart sops-install-secrets
