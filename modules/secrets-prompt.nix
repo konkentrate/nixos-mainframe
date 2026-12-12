@@ -18,12 +18,17 @@
     serviceConfig = {
       Type = "oneshot";
       TTYPath = "/dev/console";
-      StandardInput = "tty";
+      StandardInput = "tty-force";
       StandardOutput = "tty";
       StandardError = "tty";
+      TTYReset = true;      # the getty we displaced may have hung the tty up
+      TTYVHangup = false;
+      TTYVTDisallocate = false;
       TimeoutStartSec = "5min";          # then give up and let getty have the tty
       TimeoutStopSec = "5s";
       ExecStart = "/run/current-system/sw/bin/mainframe-secrets";
+      # never leave the console dead: if anything goes wrong, hand it back
+      SuccessExitStatus = "124";
     };
   };
 }

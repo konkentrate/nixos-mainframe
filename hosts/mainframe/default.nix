@@ -114,6 +114,14 @@
     age.sshKeyPaths = [ "/home/top/.ssh/sops-mainframe" ];
   };
 
+  # shown after login, so the key step is impossible to miss even without the prompt
+  users.motd = ''
+
+    If services are failing: sudo mainframe-secrets
+    (asks for the sops private key, then restarts everything that needs it)
+
+  '';
+
   # ---------------------------------------------------------------- bootstrap helper
   # `sudo mainframe-secrets` — paste the sops key on first login.
   # Also accepts `mainframe-secrets /path/to/sops-mainframe`.
