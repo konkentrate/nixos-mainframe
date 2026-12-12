@@ -72,6 +72,15 @@ Machine secrets:    /var/lib/secrets/
 Back these up:      /root/mainframe-credentials.txt + /var/lib/secrets
 EOF
       chmod 600 /root/mainframe-credentials.txt
+
+      # Pi: everything about logins/models/extensions is yours to set up.
+      # We only point web search at the host SearXNG, once, and never again.
+      PI=/home/top/.pi/agent
+      if [ ! -e "$PI/web-search.json" ]; then
+        install -d -o top -g users -m 0755 "$PI"
+        install -o top -g users -m 0644 ${./pi-web-search.json} "$PI/web-search.json"
+      fi
+
       touch "$S/.ready"
 
       echo "=== credentials generated ==="
