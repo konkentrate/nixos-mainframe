@@ -114,6 +114,25 @@ in
   # the default timeout aborts it halfway and leaves the quadlets ungenerated
   systemd.services.home-manager-top.serviceConfig.TimeoutStartSec = lib.mkForce "15min";
 
+  # first boot: create this machine's age key and log its public half
+  systemd.services.sops-keygen = {
+    description = "Generate this machine's sops age key (first boot only)";
+    wantedBy = [ "sysinit.target" ];
+    before = [ "sops-install-secrets.service" ];
+    unitConfig.ConditionPathExists = "!/var/lib/sops-nix/key.txt";
+    unitConfig.DefaultDependencies = "no";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      mkdir -p /var/lib/sops-nix
+      ${pkgs.age}/bin/age-keygen -o /var/lib/sops-nix/key.txt
+      echo "── sops recipient for this machine (add to .sops.yaml) ──"
+      ${pkgs.age}/bin/age-keygen -y /var/lib/sops-nix/key.txt
+    '';
+  };
+
   # ---------------------------------------------------------------- containers
   virtualisation.podman = {
     enable = true;
@@ -128,7 +147,7 @@ in
     useSystemdActivation = true;
     defaultSopsFile = ../../secrets/secrets.yaml;
     # native age key (classic format) — the path sops looks at by default
-    age.keyFile = "/home/top/.config/sops/age/keys.txt";
+    age.keyFile = "/var/lib/sops-nix/key.txt";
   };
 
   # shown after login, so the key step is impossible to miss even without the prompt
@@ -145,7 +164,7 @@ in
   environment.systemPackages = [
     (pkgs.writeShellScriptBin "mainframe-secrets" ''
       set -euo pipefail
-      key=/home/top/.config/sops/age/keys.txt
+      key=/var/lib/sops-nix/key.txt
       expected="${sopsPubkey}"
       keygen="${pkgs.age}/bin/age-keygen"
 
@@ -155,46 +174,39 @@ in
       for a in "$@"; do
         case "$a" in
           --force|-f) force=1 ;;
+          --show)     "$keygen" -y "$key" 2>/dev/null || echo "no key yet"; exit 0 ;;
           *) src="$a" ;;
         esac
       done
 
-      pubkey() { "$keygen" -y "$1" 2>/dev/null || true; }
-
-      install -d -m 700 -o top -g users /home/top/.config/sops/age
+      mkdir -p /var/lib/sops-nix
 
       if [ -n "$src" ]; then
-        install -m 600 -o top -g users "$src" "$key"
+        install -m 600 "$src" "$key"
         echo "installed key from $src"
-      elif [ -s "$key" ] && [ "$force" -eq 0 ]; then
-        if [ "$(pubkey "$key")" = "$expected" ]; then
-          echo "correct key already present at $key"
-        else
-          echo "a key exists at $key but it is NOT the one these secrets use:" >&2
-          echo "  present:  $(pubkey "$key")" >&2
-          echo "  expected: $expected" >&2
-          echo "replace it with: sudo mainframe-secrets --force   (paste), or --force /path" >&2
-          exit 2
-        fi
-      else
-        echo "Paste the sops private key (the whole block, BEGIN..END), then press Ctrl-D:"
+      elif [ ! -s "$key" ] || [ "$force" -eq 1 ]; then
+        echo "Paste the age private key (AGE-SECRET-KEY-…), then press Ctrl-D:"
         tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
         cat > "$tmp"
         if ! grep -q "AGE-SECRET-KEY-" "$tmp"; then
-          echo "that is not an age key (expected AGE-SECRET-KEY-…)" >&2
+          echo "not an age key (expected AGE-SECRET-KEY-…)" >&2
           exit 1
         fi
-        install -m 600 -o top -g users "$tmp" "$key"
+        install -m 600 "$tmp" "$key"
         echo "key installed"
       fi
 
-      actual="$(pubkey "$key")"
+      actual="$("$keygen" -y "$key" 2>/dev/null || echo none)"
       if [ "$actual" != "$expected" ]; then
         echo >&2
-        echo "WARNING: this is not the key these secrets were encrypted to." >&2
-        echo "  installed: $actual" >&2
-        echo "  expected:  $expected" >&2
-        echo "sops would fail with '0 successful groups required, got 0'." >&2
+        echo "this key does not match the recipient these secrets were encrypted to:" >&2
+        echo "  this machine:  $actual" >&2
+        echo "  expected:      $expected" >&2
+        echo >&2
+        echo "two ways forward:" >&2
+        echo "  a) use this machine's key: add the line above to .sops.yaml," >&2
+        echo "     run 'sops updatekeys secrets/secrets.yaml', rebuild." >&2
+        echo "  b) provide the right key: sudo mainframe-secrets /path/to/key" >&2
         exit 2
       fi
 
@@ -208,7 +220,7 @@ in
       fi
 
       for u in searx-init authelia-main; do systemctl restart "$u" 2>/dev/null || true; done
-      for u in deadlook pichamber llama-swap torsher; do
+      for u in deadlock pichamber llama-swap torsher; do
         runuser -u top -- env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user restart "$u" 2>/dev/null || true
       done
       echo "done — check: systemctl --failed"
