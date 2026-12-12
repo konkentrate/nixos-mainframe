@@ -100,6 +100,10 @@
     "d /home/top/.local/state/home-manager 0755 top users -"
   ];
 
+  # user-level activation can be slow on first boot (many files, cold cache);
+  # the default timeout aborts it halfway and leaves the quadlets ungenerated
+  systemd.services.home-manager-top.serviceConfig.TimeoutStartSec = "15min";
+
   # ---------------------------------------------------------------- containers
   virtualisation.podman = {
     enable = true;
