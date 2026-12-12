@@ -150,7 +150,7 @@ in
       set -euo pipefail
       key=/home/top/.ssh/sops-mainframe
       expected="${sopsPubkey}"
-      ssh-keygen="${pkgs.openssh}/bin/ssh-keygen"
+      keygen="${pkgs.openssh}/bin/ssh-keygen"
 
       if [ "$(id -u)" -ne 0 ]; then echo "run me with sudo" >&2; exit 1; fi
 
@@ -162,7 +162,7 @@ in
         esac
       done
 
-      pubkey() { "$ssh-keygen" -y -f "$1" 2>/dev/null | cut -d" " -f1,2 || true; }
+      pubkey() { "$keygen" -y -f "$1" 2>/dev/null | cut -d" " -f1,2 || true; }
 
       install -d -m 700 -o top -g users /home/top/.ssh
 
