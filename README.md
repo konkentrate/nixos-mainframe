@@ -66,23 +66,47 @@ sops -d secrets/secrets.yaml       # inspect
 **Keep a copy of that key outside the machine.** It cannot be regenerated; without it the
 encrypted secrets are unrecoverable.
 
-Put it on a fresh machine (VM: add `-P 2222` to scp/ssh, target `top@127.0.0.1`):
+### 1. Before wiping the old system
+
+The key lives on the machine you are about to erase. Get a copy off it first — from your laptop:
 
 ```bash
-scp ~/.ssh/sops-mainframe mainframe:            # lands in the home directory
+scp -O mainframe:~/.ssh/sops-mainframe ~/sops-mainframe
+```
+
+and put it in your password manager. If the old system is already gone and you have no copy, the
+encrypted secrets are unrecoverable: delete `secrets/secrets.yaml`'s contents and start over.
+
+### 2. After installing, put the key on the new system
+
+Either copy it over from the laptop that holds it (VM: add `-P 2222`, use `top@127.0.0.1`):
+
+```bash
+scp ~/sops-mainframe mainframe:
 ssh mainframe 'mkdir -p ~/.ssh && mv ~/sops-mainframe ~/.ssh/ \
   && chmod 600 ~/.ssh/sops-mainframe \
   && sudo systemctl restart sops-install-secrets && sudo ls /run/secrets'
 ```
 
-Or seed it during the install so the first boot already has it:
+or, if you are already sitting on the new machine (console or SSH), paste it in:
 
 ```bash
-mkdir -p seed/.ssh && cp ~/.ssh/sops-mainframe seed/.ssh/ && chmod 600 seed/.ssh/sops-mainframe
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+cat > ~/.ssh/sops-mainframe <<'EOF'
+<paste the whole private key here, including the BEGIN/END lines>
+EOF
+chmod 600 ~/.ssh/sops-mainframe
+sudo systemctl restart sops-install-secrets && sudo ls /run/secrets
+```
+
+or seed it during the install, so the first boot already has secrets:
+
+```bash
+mkdir -p seed/.ssh && cp ~/sops-mainframe seed/.ssh/ && chmod 600 seed/.ssh/sops-mainframe
 nixos-anywhere --flake .#mainframe --extra-files ./seed ... root@mainframe
 ```
 
-Then restart whatever started before the key existed:
+### 3. Restart what started before the key existed
 
 ```bash
 sudo systemctl restart searx-init authelia-main
@@ -95,8 +119,7 @@ systemctl --user restart deadlook pichamber      # as top, XDG_RUNTIME_DIR=/run/
 passwd                    # bootstrap password is "changeme"
 ```
 
-Then put the sops key in place (see [Secrets](#secrets)) — without it, nothing that reads a
-secret starts.
+The sops key must be in place before services can start — see step 2 of [Secrets](#secrets).
 
 Then per service: torsher → add trackers in its setup; llama-swap → write `/srv/llm/config.yaml`
 and fetch models/engines into `/srv/llm/{models,engines}`.
