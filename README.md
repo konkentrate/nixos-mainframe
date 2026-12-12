@@ -55,23 +55,48 @@ that one file. Removing the line removes the service; what remains is its state 
 
 ## Secrets
 
-`sops-nix`, one file: `secrets/secrets.yaml`, encrypted to `~/.ssh/sops-mainframe` (keep a copy in
-your password manager). At boot it is decrypted to `/run/secrets/*`.
+`sops-nix`, one file: `secrets/secrets.yaml`, encrypted to `~/.ssh/sops-mainframe` — an SSH key
+used as an age identity. Decrypted at boot into `/run/secrets/*`.
 
 ```bash
 sops secrets/secrets.yaml          # edit
 sops -d secrets/secrets.yaml       # inspect
 ```
 
-Services that need a secret fail without that key — that is the only "hidden" dependency.
+**Keep a copy of that key outside the machine.** It cannot be regenerated; without it the
+encrypted secrets are unrecoverable.
+
+Put it on a fresh machine (VM: add `-P 2222` to scp/ssh, target `top@127.0.0.1`):
+
+```bash
+scp ~/.ssh/sops-mainframe mainframe:            # lands in the home directory
+ssh mainframe 'mkdir -p ~/.ssh && mv ~/sops-mainframe ~/.ssh/ \
+  && chmod 600 ~/.ssh/sops-mainframe \
+  && sudo systemctl restart sops-install-secrets && sudo ls /run/secrets'
+```
+
+Or seed it during the install so the first boot already has it:
+
+```bash
+mkdir -p seed/.ssh && cp ~/.ssh/sops-mainframe seed/.ssh/ && chmod 600 seed/.ssh/sops-mainframe
+nixos-anywhere --flake .#mainframe --extra-files ./seed ... root@mainframe
+```
+
+Then restart whatever started before the key existed:
+
+```bash
+sudo systemctl restart searx-init authelia-main
+systemctl --user restart deadlook pichamber      # as top, XDG_RUNTIME_DIR=/run/user/1000
+```
 
 ## First boot
 
 ```bash
-passwd                                   # bootstrap password is "changeme"
-# copy ~/.ssh/sops-mainframe for the machine that holds it, then:
-sudo systemctl restart sops-install-secrets
+passwd                    # bootstrap password is "changeme"
 ```
+
+Then put the sops key in place (see [Secrets](#secrets)) — without it, nothing that reads a
+secret starts.
 
 Then per service: torsher → add trackers in its setup; llama-swap → write `/srv/llm/config.yaml`
 and fetch models/engines into `/srv/llm/{models,engines}`.
