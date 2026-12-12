@@ -94,7 +94,11 @@
 
   # home-manager's activation refuses to run without a profile directory
   # (activation-init.sh: "Could not find suitable profile directory")
+  # tmpfiles' `d` does not create parents, so each level is declared
   systemd.tmpfiles.rules = [
+    "d /home/top/.local 0755 top users -"
+    "d /home/top/.local/state 0755 top users -"
+    "d /home/top/.local/state/nix 0755 top users -"
     "d /home/top/.local/state/nix/profiles 0755 top users -"
     "d /home/top/.local/state/home-manager 0755 top users -"
   ];
