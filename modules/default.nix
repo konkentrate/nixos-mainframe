@@ -1,5 +1,5 @@
-# Opt-in modules. Uncomment a line, rebuild, done.
-# The base host (below) is boot + network + sshd + podman: nothing else runs.
+# Enabled modules. Comment a line out to drop that service.
+# Core host (boot, network, sshd, podman) always runs.
 {
   imports = [
     ./nvidia.nix       # NVIDIA drivers + CDI — required by ./ai.nix
@@ -9,7 +9,7 @@
     ./media.nix        # torsher (media server)
     ./agents.nix       # PiChamber
     ./ops.nix          # Cockpit + Deadlook
-    # ./snapshots.nix    # btrfs snapshots + monthly scrub
+    ./snapshots.nix    # btrfs snapshots + monthly scrub
     ./vm-test.nix      # QEMU test-VM settings (ssh :2222, cockpit :9091)
   ];
 }
