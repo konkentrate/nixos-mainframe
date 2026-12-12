@@ -114,6 +114,57 @@
     age.sshKeyPaths = [ "/home/top/.ssh/sops-mainframe" ];
   };
 
+  # ---------------------------------------------------------------- bootstrap helper
+  # `sudo mainframe-secrets` — paste the sops key on first login.
+  # Also accepts `mainframe-secrets /path/to/sops-mainframe`.
+  environment.systemPackages = [
+    (pkgs.writeShellScriptBin "mainframe-secrets" ''
+      set -euo pipefail
+      key=/home/top/.ssh/sops-mainframe
+
+      if [ "$(id -u)" -ne 0 ]; then
+        echo "run me with sudo" >&2
+        exit 1
+      fi
+
+      install -d -m 700 -o top -g users /home/top/.ssh
+
+      if [ $# -ge 1 ]; then
+        src="$1"
+        install -m 600 -o top -g users "$src" "$key"
+        echo "installed key from $src"
+      elif [ -s "$key" ]; then
+        echo "key already present at $key"
+      else
+        echo "Paste the sops private key (the whole block, BEGIN..END), then press Ctrl-D:"
+        tmp="$(mktemp)"
+        trap 'rm -f "$tmp"' EXIT
+        cat > "$tmp"
+        if ! grep -q "PRIVATE KEY" "$tmp"; then
+          echo "that does not look like a private key — aborting" >&2
+          exit 1
+        fi
+        install -m 600 -o top -g users "$tmp" "$key"
+        echo "key installed"
+      fi
+
+      systemctl restart sops-install-secrets
+      sleep 1
+      echo "--- /run/secrets ---"
+      sudo -u top systemctl is-active sops-install-secrets || true
+      ls -1 /run/secrets 2>/dev/null || echo "(empty — key wrong?)"
+
+      for u in searx-init authelia-main; do
+        systemctl restart "$u" 2>/dev/null || true
+      done
+      for u in deadlook pichamber torsher; do
+        runuser -u top -- env XDG_RUNTIME_DIR=/run/user/1000 \
+          systemctl --user restart "$u" 2>/dev/null || true
+      done
+      echo "done — check: systemctl --failed"
+    '')
+  ];
+
   # ---------------------------------------------------------------- locale
   time.timeZone = "Europe/Vienna";
   i18n.defaultLocale = "en_US.UTF-8";
