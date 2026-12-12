@@ -127,7 +127,7 @@ in
     };
     script = ''
       mkdir -p /var/lib/sops-nix
-      ${pkgs.age}/bin/age-keygen -o /var/lib/sops-nix/key.txt
+      ${pkgs.age}/bin/age-keygen -pq=false -o /var/lib/sops-nix/key.txt
       echo "── sops recipient for this machine (add to .sops.yaml) ──"
       ${pkgs.age}/bin/age-keygen -y /var/lib/sops-nix/key.txt
     '';
