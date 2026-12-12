@@ -1,0 +1,4 @@
+# Placeholder written on first boot. Replace with your real model list.
+healthCheckTimeout: 300
+logRequests: true
+models: {}

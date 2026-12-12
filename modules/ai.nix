@@ -19,6 +19,9 @@
     "d /srv/llm/models 0755 top root -"
     "d /srv/llm/engines 0755 top root -"
     "d /srv/llm/cache 0755 top root -"
+    # llama-swap refuses to start without a config; give it a valid empty one.
+    # `C` copies only if missing, so a real config is never overwritten.
+    "C /srv/llm/config.yaml 0644 top root - ${./llama-swap-default.yaml}"
   ];
 
   # ------------------------------------------------------------------ SearXNG
