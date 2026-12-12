@@ -106,6 +106,20 @@
     dockerCompat = false;
   };
 
+  # ---------------------------------------------------------------- test VM
+  # Only used by `system.build.vm` (build-vm). Harmless on metal.
+  # Reaches the VM from the LAN: ssh :2222, cockpit :9091, https :10443.
+  virtualisation = {
+    graphics = false;
+    memorySize = 4096;
+    diskSize = 8192;
+    forwardPorts = [
+      { from = "host"; host.port = 2222; guest.port = 22; }
+      { from = "host"; host.port = 9091; guest.port = 9090; }
+      { from = "host"; host.port = 10443; guest.port = 443; }
+    ];
+  };
+
   # ---------------------------------------------------------------- secrets
   sops = {
     defaultSopsFile = ../../secrets/secrets.yaml;
