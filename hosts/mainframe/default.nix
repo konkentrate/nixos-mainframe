@@ -117,7 +117,7 @@
     virtualisation = {
       graphics = false;
       memorySize = 4096;
-      diskSize = 8192;
+      diskSize = 40960; # images need room: llama-swap CUDA + torsher
       forwardPorts = [
         { from = "host"; host.port = 2222; guest.port = 22; }
         { from = "host"; host.port = 9091; guest.port = 9090; }
