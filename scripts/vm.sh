@@ -46,10 +46,19 @@ for _ in $(seq 1 90); do
 done
 
 echo "==> installing the sops key"
-cat "$keyfile" | vmssh 'mkdir -p ~/.ssh && cat > ~/sops-mainframe && chmod 600 ~/sops-mainframe'
+local_fp="$(ssh-keygen -y -f "$keyfile" | cut -d" " -f1,2)"
+cat "$keyfile" | vmssh 'cat > ~/sops-mainframe && chmod 600 ~/sops-mainframe'
+remote_fp="$(vmssh 'ssh-keygen -y -f ~/sops-mainframe | cut -d" " -f1,2' 2>/dev/null || echo MISSING)"
+if [ "$local_fp" != "$remote_fp" ]; then
+  echo "key copy failed or was mangled:" >&2
+  echo "  local:  $local_fp" >&2
+  echo "  remote: $remote_fp" >&2
+  exit 1
+fi
+echo "    key fingerprint ok: ${local_fp:0:40}…"
 
 echo "==> mainframe-secrets"
-vmssh "echo $pass | sudo -S mainframe-secrets ~/sops-mainframe" 2>&1 | grep -vE '^\[sudo\]' || true
+vmssh "echo $pass | sudo -S mainframe-secrets ~/sops-mainframe" 2>&1 | sed -E 's/^\[sudo\] .*//' || true
 
 echo
 echo "==> status"
