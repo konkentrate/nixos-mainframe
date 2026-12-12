@@ -73,12 +73,30 @@ Back these up:      /root/mainframe-credentials.txt + /var/lib/secrets
 EOF
       chmod 600 /root/mainframe-credentials.txt
 
-      # Pi: everything about logins/models/extensions is yours to set up.
-      # We only point web search at the host SearXNG, once, and never again.
+      # Pi: logins, model choices and extensions are yours — but two things are
+      # stable facts of this box, so they are seeded once and never touched again.
       PI=/home/top/.pi/agent
+      install -d -o top -g users -m 0755 "$PI"
+
+      # 1. web search talks to the host-side SearXNG
       if [ ! -e "$PI/web-search.json" ]; then
-        install -d -o top -g users -m 0755 "$PI"
         install -o top -g users -m 0644 ${./pi-web-search.json} "$PI/web-search.json"
+      fi
+
+      # 2. llama-swap is always here, and speaks the OpenAI API
+      if [ ! -e "$PI/auth.json" ]; then
+        cat > "$PI/auth.json" <<EOF
+{
+  "openai": {
+    "type": "api_key",
+    "key": "$LLAMA",
+    "env": {
+      "OPENAI_BASE_URL": "http://host.containers.internal:8080/v1"
+    }
+  }
+}
+EOF
+        chown top:users "$PI/auth.json"; chmod 600 "$PI/auth.json"
       fi
 
       touch "$S/.ready"
