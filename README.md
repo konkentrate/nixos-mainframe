@@ -68,37 +68,42 @@ encrypted secrets are unrecoverable.
 
 ### The key
 
-One file: `age-mainframe.txt`, a native age key. Its public half is the recipient in `.sops.yaml`;
-the private half decrypts `secrets/secrets.yaml`. Keep it in your password manager — it
-cannot be regenerated.
-
-**Fresh start / rotation** (from scratch, on your machine):
+Each machine generates its own age key at first boot (`sops-keygen`), and logs its **public** half:
 
 ```bash
-age-keygen -o ~/age-mainframe.txt        # classic X25519: add -pq=false if your age is PQ
-grep 'public key' ~/age-mainframe.txt     # paste into .sops.yaml
-sops updatekeys secrets/secrets.yaml     # re-encrypt to the new recipient
+journalctl -u sops-keygen --no-pager | grep age1
 ```
 
-**Test VM** — one command does build, boot, key install and verification:
+Add that line to `.sops.yaml`, then re-encrypt from the machine that holds the old key:
 
 ```bash
-SOPS_KEY=~/age-mainframe.txt ./scripts/vm.sh
+sops updatekeys secrets/secrets.yaml
 ```
 
-**Real machine** — seed it at install time, so the first boot already has secrets:
+First boot therefore goes: boot → read one line → update `.sops.yaml` → rebuild. No private key ever
+leaves the machine it belongs to.
+
+**Do back up the private key once**, or a dead disk means unrecoverable secrets:
 
 ```bash
-mkdir -p seed/home/top/.config/sops/age && cp ~/age-mainframe.txt seed/home/top/.config/sops/age/keys.txt && chmod 600 seed/home/top/.config/sops/age/keys.txt
+sudo cat /var/lib/sops-nix/key.txt      # store this in your password manager
+```
+
+Bringing an existing key instead (VM only, or a rebuild of the same host):
+
+```bash
+SOPS_KEY=~/age-mainframe.txt ./scripts/vm.sh     # VM, one command
+sudo mainframe-secrets /tmp/age-mainframe.txt    # any machine
+sudo mainframe-secrets --show                    # print this machine's recipient
+```
+
+**Real machine**, unattended: seed the key at install time so first boot already has secrets:
+
+```bash
+mkdir -p seed/var/lib/sops-nix
+cp ~/age-mainframe.txt seed/var/lib/sops-nix/key.txt
+chmod 600 seed/var/lib/sops-nix/key.txt
 nixos-anywhere --flake .#mainframe --extra-files ./seed ... root@mainframe
-```
-
-or install it after boot, in one command that verifies the key is the right one:
-
-```bash
-sudo mainframe-secrets                    # paste, Ctrl-D
-sudo mainframe-secrets /tmp/sops-mainframe
-sudo mainframe-secrets --force            # replace a wrong key
 ```
 
 ### If services were already failing

@@ -9,14 +9,14 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 vm_dir="${VM_DIR:-$HOME/vm-test}"
-keyfile="${SOPS_KEY:-$HOME/age-mainframe.txt}"
+keyfile="${SOPS_KEY:-}"
 pass="${VM_PASS:-changeme}"
 port="${VM_PORT:-2222}"
 fresh=0
 [ "${1:-}" = "--fresh" ] && fresh=1
 
 command -v qemu-system-x86_64 >/dev/null || { echo "qemu missing (nix build brings its own — this check is only informational)"; }
-[ -f "$keyfile" ] || { echo "no sops key at $keyfile — set SOPS_KEY=/path/to/sops-mainframe" >&2; exit 1; }
+[ -z "$keyfile" ] || [ -f "$keyfile" ] || { echo "no key at $keyfile" >&2; exit 1; }
 
 askpass="$(mktemp)"; printf '#!/bin/sh\necho %s\n' "$pass" >"$askpass"; chmod 700 "$askpass"
 trap 'rm -f "$askpass"' EXIT
@@ -45,20 +45,19 @@ for _ in $(seq 1 90); do
   echo -n "."; sleep 2
 done
 
-echo "==> installing the sops key"
-local_fp="$(nix shell nixpkgs#age -c age-keygen -y "$keyfile" 2>/dev/null || echo BAD-KEY)"
-cat "$keyfile" | vmssh 'cat > ~/age-mainframe.txt && chmod 600 ~/age-mainframe.txt'
-remote_fp="$(vmssh 'nix shell nixpkgs#age -c age-keygen -y ~/age-mainframe.txt' 2>/dev/null || echo MISSING)"
-if [ "$local_fp" != "$remote_fp" ]; then
-  echo "key copy failed or was mangled:" >&2
-  echo "  local:  $local_fp" >&2
-  echo "  remote: $remote_fp" >&2
-  exit 1
+if [ -n "$keyfile" ]; then
+  echo "==> installing the key you provided"
+  local_fp="$(nix shell nixpkgs#age -c age-keygen -y "$keyfile" 2>/dev/null || echo BAD-KEY)"
+  cat "$keyfile" | vmssh 'cat > ~/age-mainframe.txt && chmod 600 ~/age-mainframe.txt'
+  remote_fp="$(vmssh 'nix shell nixpkgs#age -c age-keygen -y ~/age-mainframe.txt' 2>/dev/null || echo MISSING)"
+  [ "$local_fp" = "$remote_fp" ] || { echo "key copy mangled: $local_fp vs $remote_fp" >&2; exit 1; }
+  echo "    key ok: ${local_fp:0:30}…"
+  vmssh "echo $pass | sudo -S mainframe-secrets ~/age-mainframe.txt" 2>&1 | sed -E 's/^\[sudo\] .*//' || true
+else
+  echo "==> this machine's generated recipient (add to .sops.yaml):"
+  vmssh "echo $pass | sudo -S journalctl -u sops-keygen --no-pager 2>/dev/null | grep -oE 'age1[a-z0-9]+' | tail -1" 2>/dev/null | sed 's/^/    /'
+  echo "    then: sops updatekeys secrets/secrets.yaml && rebuild"
 fi
-echo "    key ok: ${local_fp:0:30}…"
-
-echo "==> mainframe-secrets"
-vmssh "echo $pass | sudo -S mainframe-secrets ~/age-mainframe.txt" 2>&1 | sed -E 's/^\[sudo\] .*//' || true
 
 echo
 echo "==> status"
