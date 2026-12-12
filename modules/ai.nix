@@ -11,15 +11,10 @@
 }:
 
 {
-  sops.secrets."searx/env" = { };
-  # rootless podman reads this as `top`, so it cannot be root-only
-  sops.secrets."llama-swap/env" = {
-    owner = "top";
-    mode = "0400";
-  };
 
   # bind-mount sources must exist before the containers start
   systemd.tmpfiles.rules = [
+    "z /var/lib/secrets/llama-swap.env 0640 top users -"
     "d /srv/llm 0755 top root -"
     "d /srv/llm/models 0755 top root -"
     "d /srv/llm/engines 0755 top root -"
@@ -30,7 +25,7 @@
   # Stateless (DynamicUser). Used by PiChamber as its web_search backend.
   services.searx = {
     enable = true;
-    environmentFile = config.sops.secrets."searx/env".path;
+    environmentFile = "/var/lib/secrets/searx.env";
 
     settings = {
       use_default_settings = true;
@@ -64,7 +59,7 @@
       image = "ghcr.io/mostlygeek/llama-swap:unified-cuda";
       publishPorts = [ "127.0.0.1:8080:8080" ];
       devices = [ "nvidia.com/gpu=all" ];
-      environmentFiles = [ config.sops.secrets."llama-swap/env".path ];
+      environmentFiles = [ "/var/lib/secrets/llama-swap.env" ];
       podmanArgs = [ "--ulimit=memlock=-1:-1" ];
 
       environments = {

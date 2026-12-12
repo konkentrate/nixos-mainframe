@@ -22,12 +22,8 @@ let
 in
 
 {
-  sops.secrets."pichamber/env" = {
-    owner = "top"; # rootless podman reads it as top
-    mode = "0400";
-  };
-
   systemd.tmpfiles.rules = [
+    "z /var/lib/secrets/pichamber.env 0640 top users -"
     "d /home/top/.local/state/pichamber 0755 top users -"
     "d /home/top/.local/state/pichamber/config 0755 top users -"
     "d /home/top/.pi/agent 0755 top users -"
@@ -41,7 +37,7 @@ in
       autoUpdate = "registry"; # ← the point: no manual rebuilds
       publishPorts = [ "127.0.0.1:32145:3000" ];
       userns = "keep-id:uid=1000,gid=1000";
-      environmentFiles = [ config.sops.secrets."pichamber/env".path ];
+      environmentFiles = [ "/var/lib/secrets/pichamber.env" ];
 
       environments = {
         # os.homedir() = the UI root and the browse root, without patching the app

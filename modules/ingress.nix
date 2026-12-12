@@ -2,17 +2,6 @@
 { config, lib, pkgs, ... }:
 
 {
-  # ------------------------------------------------------------------ secrets
-  sops.secrets = {
-    "authelia/jwt" = { };
-    "authelia/storage" = { };
-    "authelia/session" = { };
-    "authelia/users" = {
-      owner = "authelia-main";
-      mode = "0400";
-    };
-  };
-
   # ------------------------------------------------------------------ TLS
   # One certificate with every public name on it, HTTP-01 challenge — no DNS
   # provider token needed. Requires the router to forward 80 and 443 to this box
@@ -62,9 +51,9 @@
     enable = true;
 
     secrets = {
-      jwtSecretFile = config.sops.secrets."authelia/jwt".path;
-      sessionSecretFile = config.sops.secrets."authelia/session".path;
-      storageEncryptionKeyFile = config.sops.secrets."authelia/storage".path;
+      jwtSecretFile = "/var/lib/secrets/authelia/jwt";
+      sessionSecretFile = "/var/lib/secrets/authelia/session";
+      storageEncryptionKeyFile = "/var/lib/secrets/authelia/storage";
     };
 
     settings = {
@@ -77,7 +66,7 @@
 
       totp.issuer = "top-industries.org";
 
-      authentication_backend.file.path = config.sops.secrets."authelia/users".path;
+      authentication_backend.file.path = "/var/lib/secrets/authelia/users.yml";
 
       access_control = {
         default_policy = "deny";

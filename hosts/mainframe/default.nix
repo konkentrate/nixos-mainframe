@@ -1,19 +1,11 @@
 { config, lib, pkgs, ... }:
 
-let
-  # the age/ssh recipient this repo's secrets are encrypted to, read from .sops.yaml
-  sopsRecipients =
-    lib.concatStringsSep " " (
-      map (part: "age1" + lib.head (lib.splitString "\n" part)) (
-        lib.tail (lib.splitString "age1" (builtins.readFile ../../.sops.yaml))
-      )
-    );
-in
 
 {
   imports = [
     ./hardware.nix
     ./disko.nix
+    ../../modules/secrets.nix
   ];
 
   # Set once at install time, never change it.
@@ -114,25 +106,6 @@ in
   # the default timeout aborts it halfway and leaves the quadlets ungenerated
   systemd.services.home-manager-top.serviceConfig.TimeoutStartSec = lib.mkForce "15min";
 
-  # first boot: create this machine's age key and log its public half
-  systemd.services.sops-keygen = {
-    description = "Generate this machine's sops age key (first boot only)";
-    wantedBy = [ "sysinit.target" ];
-    before = [ "sops-install-secrets.service" ];
-    unitConfig.ConditionPathExists = "!/var/lib/sops-nix/key.txt";
-    unitConfig.DefaultDependencies = "no";
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    script = ''
-      mkdir -p /var/lib/sops-nix
-      ${pkgs.age}/bin/age-keygen -pq=false -o /var/lib/sops-nix/key.txt
-      echo "── sops recipient for this machine (add to .sops.yaml) ──"
-      ${pkgs.age}/bin/age-keygen -y /var/lib/sops-nix/key.txt
-    '';
-  };
-
   # ---------------------------------------------------------------- containers
   virtualisation.podman = {
     enable = true;
@@ -140,96 +113,15 @@ in
     dockerCompat = false;
   };
 
-  # ---------------------------------------------------------------- secrets
-  sops = {
-    # install secrets from a systemd unit instead of an activation script:
-    # it can be restarted after the key is dropped in (mainframe-secrets)
-    useSystemdActivation = true;
-    defaultSopsFile = ../../secrets/secrets.yaml;
-    # native age key (classic format) — the path sops looks at by default
-    age.keyFile = "/var/lib/sops-nix/key.txt";
-  };
-
   # shown after login, so the key step is impossible to miss even without the prompt
   users.motd = ''
 
-    If services are failing: sudo mainframe-secrets
-    (asks for the sops private key, then restarts everything that needs it)
+    First boot credentials: /root/mainframe-credentials.txt
 
   '';
 
-  # ---------------------------------------------------------------- bootstrap helper
-  # `sudo mainframe-secrets` — paste the sops key on first login.
-  # Also accepts `mainframe-secrets /path/to/sops-mainframe`.
-  environment.systemPackages = [
-    (pkgs.writeShellScriptBin "mainframe-secrets" ''
-      set -euo pipefail
-      key=/var/lib/sops-nix/key.txt
-      recipients="${sopsRecipients}"
-      keygen="${pkgs.age}/bin/age-keygen"
-
-      if [ "$(id -u)" -ne 0 ]; then echo "run me with sudo" >&2; exit 1; fi
-
-      force=0; src=""
-      for a in "$@"; do
-        case "$a" in
-          --force|-f) force=1 ;;
-          --show)     "$keygen" -y "$key" 2>/dev/null || echo "no key yet"; exit 0 ;;
-          *) src="$a" ;;
-        esac
-      done
-
-      mkdir -p /var/lib/sops-nix
-
-      if [ -n "$src" ]; then
-        install -m 600 "$src" "$key"
-        echo "installed key from $src"
-      elif [ ! -s "$key" ] || [ "$force" -eq 1 ]; then
-        echo "Paste the age private key (AGE-SECRET-KEY-…), then press Ctrl-D:"
-        tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
-        cat > "$tmp"
-        if ! grep -q "AGE-SECRET-KEY-" "$tmp"; then
-          echo "not an age key (expected AGE-SECRET-KEY-…)" >&2
-          exit 1
-        fi
-        install -m 600 "$tmp" "$key"
-        echo "key installed"
-      fi
-
-      actual="$("$keygen" -y "$key" 2>/dev/null || echo none)"
-      case " $recipients " in
-        *" $actual "*) ;;
-        *)
-          echo >&2
-          echo "this machine's key is not one of the recipients in .sops.yaml:" >&2
-          echo "  this machine: $actual" >&2
-          echo "  accepted:" >&2
-          for r in $recipients; do echo "    $r" >&2; done
-          echo >&2
-          echo "either add the first line to .sops.yaml and run" >&2
-          echo "  sops updatekeys secrets/secrets.yaml" >&2
-          echo "or install the right key: sudo mainframe-secrets /path/to/key" >&2
-          exit 2
-          ;;
-      esac
-
-      if systemctl cat sops-install-secrets.service >/dev/null 2>&1; then
-        systemctl restart sops-install-secrets
-        sleep 1
-        echo "--- /run/secrets ---"
-        ls -1 /run/secrets 2>/dev/null || echo "(empty)"
-      else
-        echo "no sops secrets in this build: enable a module that needs them"
-      fi
-
-      for u in searx-init authelia-main; do systemctl restart "$u" 2>/dev/null || true; done
-      for u in deadlock pichamber llama-swap torsher; do
-        runuser -u top -- env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user restart "$u" 2>/dev/null || true
-      done
-      echo "done — check: systemctl --failed"
-    '')
-  ];
-
+  # ---------------------------------------------------------------- secrets
+  # generated on first boot by modules/secrets.nix
   # ---------------------------------------------------------------- locale
   time.timeZone = "Europe/Vienna";
   i18n.defaultLocale = "en_US.UTF-8";

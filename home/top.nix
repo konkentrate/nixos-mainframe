@@ -29,9 +29,6 @@
     };
   };
 
-  # so `sops secrets/secrets.yaml` works without extra flags
-  home.sessionVariables.SOPS_AGE_SSH_PRIVATE_KEY_FILE = "/home/top/.ssh/sops-mainframe";
-
   home.packages = with pkgs; [
     curl
     jq
@@ -40,8 +37,6 @@
     btop
     dig
     podman
-    sops
-    age
     nano
     vim
   ];

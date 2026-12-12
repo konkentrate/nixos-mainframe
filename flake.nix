@@ -9,8 +9,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    sops-nix.url = "github:Mic92/sops-nix";
-
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -25,7 +23,6 @@
       self,
       nixpkgs,
       home-manager,
-      sops-nix,
       disko,
       quadlet-nix,
       ...
@@ -35,7 +32,6 @@
         system = "x86_64-linux";
         modules = [
           disko.nixosModules.disko
-          sops-nix.nixosModules.sops
           ./hosts/mainframe
           ./modules
           home-manager.nixosModules.home-manager

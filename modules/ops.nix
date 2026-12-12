@@ -2,12 +2,8 @@
 { config, lib, pkgs, ... }:
 
 {
-  sops.secrets."deadlook/env" = {
-    owner = "top"; # rootless podman reads it as top
-    mode = "0400";
-  };
-
-  systemd.tmpfiles.rules = [ "d /home/top/.local/state/deadlook 0755 top users -" ];
+  systemd.tmpfiles.rules = [
+    "z /var/lib/secrets/deadlock.env 0640 top users -" "d /home/top/.local/state/deadlook 0755 top users -" ];
 
   # ------------------------------------------------------------------ cockpit
   # The control plane. Every service on this box is a systemd unit — host
@@ -41,7 +37,7 @@
     containerConfig = {
       image = "ghcr.io/konkentrate/deadlook:main"; # floating: it is a test deploy
       publishPorts = [ "127.0.0.1:3000:3000" ];
-      environmentFiles = [ config.sops.secrets."deadlook/env".path ];
+      environmentFiles = [ "/var/lib/secrets/deadlock.env" ];
       volumes = [ "/home/top/.local/state/deadlook:/app/data:Z" ];
     };
   };

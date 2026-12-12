@@ -1,0 +1,83 @@
+# First-boot secret generation. No sops, no keys, nothing to transfer.
+#
+# On first boot this creates /var/lib/secrets/* with fresh random values, wires
+# every service to those files, and writes readable credentials to
+# /root/mainframe-credentials.txt (also printed to the console/journal).
+#
+# Backup = copy /root/mainframe-credentials.txt and /var/lib/secrets.
+{ config, pkgs, ... }:
+
+{
+  systemd.services.mainframe-secrets = {
+    description = "Generate this machine's secrets (first boot only)";
+    wantedBy = [ "multi-user.target" ];
+    before = [ "multi-user.target" ];
+    unitConfig.ConditionPathExists = "!/var/lib/secrets/.ready";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      UMask = "0077";
+    };
+    script = ''
+      set -eu
+      S=/var/lib/secrets
+      install -d -m 700 "$S" "$S/authelia"
+      rnd() { ${pkgs.openssl}/bin/openssl rand -hex 32; }
+      pass() { ${pkgs.openssl}/bin/openssl rand -base64 24 | tr -d '/+=' | cut -c1-20; }
+
+      JWT=$(rnd); SESSION=$(rnd); STORAGE=$(rnd)
+      AHPASS=$(pass)
+      PICPASS=$(pass)
+      SEARX=$(rnd)
+      DEAD=$(rnd | cut -c1-16)
+      LLAMA=$(rnd)
+
+      printf '%s' "$JWT" > "$S/authelia/jwt"
+      printf '%s' "$SESSION" > "$S/authelia/session"
+      printf '%s' "$STORAGE" > "$S/authelia/storage"
+
+      HASH=$(${pkgs.authelia}/bin/authelia crypto hash generate argon2 --password "$AHPASS" \
+             | grep -o '\$argon2id\$[^ ]*' | head -1)
+      cat > "$S/authelia/users.yml" <<EOF
+users:
+  admin:
+    disabled: false
+    displayname: admin
+    password: "$HASH"
+    email: admin@top-industries.org
+    groups:
+      - admins
+EOF
+
+      printf 'SEARX_SECRET_KEY=%s\n'     "$SEARX"   > "$S/searx.env"
+      printf 'PICHAMBER_UI_PASSWORD=%s\n' "$PICPASS" > "$S/pichamber.env"
+      printf 'DEFAULT_ACCOUNT_ID=%s\n'    "$DEAD"    > "$S/deadlock.env"
+      printf 'LLAMAMPERE_API_KEY=%s\n'    "$LLAMA"   > "$S/llama-swap.env"
+
+      chmod 600 "$S"/*.env "$S"/authelia/*
+      chmod 700 "$S"/authelia
+
+      cat > /root/mainframe-credentials.txt <<EOF
+Mainframe credentials (generated on first boot)
+
+Authelia user:      admin
+Authelia password:  $AHPASS
+PiChamber password: $PICPASS
+Deadlock account:   $DEAD
+
+Machine secrets:    /var/lib/secrets/
+Back these up:      /root/mainframe-credentials.txt + /var/lib/secrets
+EOF
+      chmod 600 /root/mainframe-credentials.txt
+      touch "$S/.ready"
+
+      echo "=== credentials generated ==="
+      cat /root/mainframe-credentials.txt
+    '';
+  };
+
+  # anything that reads a secret must come after generation
+  systemd.services.authelia-main.after = [ "mainframe-secrets.service" ];
+  systemd.services.searx-init.after = [ "mainframe-secrets.service" ];
+  systemd.services.searx.after = [ "mainframe-secrets.service" ];
+}
