@@ -3,12 +3,9 @@
 let
   # the age/ssh recipient this repo's secrets are encrypted to, read from .sops.yaml
   sopsPubkey =
-    "ssh-ed25519 "
-    + lib.last (
-      lib.splitString " " (
-        lib.findFirst (l: lib.hasInfix "ssh-ed25519" l) "" (
-          lib.splitString "\n" (builtins.readFile ../../.sops.yaml)
-        )
+    lib.removePrefix "  - &mainframe " (
+      lib.findFirst (l: lib.hasInfix "age1" l) "" (
+        lib.splitString "\n" (builtins.readFile ../../.sops.yaml)
       )
     );
 in
@@ -130,8 +127,8 @@ in
     # it can be restarted after the key is dropped in (mainframe-secrets)
     useSystemdActivation = true;
     defaultSopsFile = ../../secrets/secrets.yaml;
-    # SSH key used as an age identity; copy it to your password manager
-    age.sshKeyPaths = [ "/home/top/.ssh/sops-mainframe" ];
+    # native age key (classic format) — the path sops looks at by default
+    age.keyFile = "/home/top/.config/sops/age/keys.txt";
   };
 
   # shown after login, so the key step is impossible to miss even without the prompt
@@ -148,9 +145,9 @@ in
   environment.systemPackages = [
     (pkgs.writeShellScriptBin "mainframe-secrets" ''
       set -euo pipefail
-      key=/home/top/.ssh/sops-mainframe
+      key=/home/top/.config/sops/age/keys.txt
       expected="${sopsPubkey}"
-      keygen="${pkgs.openssh}/bin/ssh-keygen"
+      keygen="${pkgs.age}/bin/age-keygen"
 
       if [ "$(id -u)" -ne 0 ]; then echo "run me with sudo" >&2; exit 1; fi
 
@@ -162,9 +159,9 @@ in
         esac
       done
 
-      pubkey() { "$keygen" -y -f "$1" 2>/dev/null | cut -d" " -f1,2 || true; }
+      pubkey() { "$keygen" -y "$1" 2>/dev/null || true; }
 
-      install -d -m 700 -o top -g users /home/top/.ssh
+      install -d -m 700 -o top -g users /home/top/.config/sops/age
 
       if [ -n "$src" ]; then
         install -m 600 -o top -g users "$src" "$key"
@@ -183,8 +180,8 @@ in
         echo "Paste the sops private key (the whole block, BEGIN..END), then press Ctrl-D:"
         tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
         cat > "$tmp"
-        if ! grep -q "PRIVATE KEY" "$tmp"; then
-          echo "that does not look like a private key — aborting" >&2
+        if ! grep -q "AGE-SECRET-KEY-" "$tmp"; then
+          echo "that is not an age key (expected AGE-SECRET-KEY-…)" >&2
           exit 1
         fi
         install -m 600 -o top -g users "$tmp" "$key"

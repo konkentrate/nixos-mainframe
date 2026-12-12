@@ -68,28 +68,28 @@ encrypted secrets are unrecoverable.
 
 ### The key
 
-One file: `sops-mainframe`, an ed25519 key. Its public half is the recipient in `.sops.yaml`; the
-private half is what decrypts `secrets/secrets.yaml`. Keep it in your password manager — it
+One file: `age-mainframe.txt`, a native age key. Its public half is the recipient in `.sops.yaml`;
+the private half decrypts `secrets/secrets.yaml`. Keep it in your password manager — it
 cannot be regenerated.
 
 **Fresh start / rotation** (from scratch, on your machine):
 
 ```bash
-ssh-keygen -t ed25519 -N "" -C sops-mainframe -f ~/sops-mainframe
-cat ~/sops-mainframe.pub                 # paste into .sops.yaml
+age-keygen -o ~/age-mainframe.txt        # classic X25519: add -pq=false if your age is PQ
+grep 'public key' ~/age-mainframe.txt     # paste into .sops.yaml
 sops updatekeys secrets/secrets.yaml     # re-encrypt to the new recipient
 ```
 
 **Test VM** — one command does build, boot, key install and verification:
 
 ```bash
-SOPS_KEY=~/sops-mainframe ./scripts/vm.sh
+SOPS_KEY=~/age-mainframe.txt ./scripts/vm.sh
 ```
 
 **Real machine** — seed it at install time, so the first boot already has secrets:
 
 ```bash
-mkdir -p seed/.ssh && cp ~/sops-mainframe seed/.ssh/ && chmod 600 seed/.ssh/sops-mainframe
+mkdir -p seed/home/top/.config/sops/age && cp ~/age-mainframe.txt seed/home/top/.config/sops/age/keys.txt && chmod 600 seed/home/top/.config/sops/age/keys.txt
 nixos-anywhere --flake .#mainframe --extra-files ./seed ... root@mainframe
 ```
 

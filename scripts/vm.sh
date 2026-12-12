@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Build + boot the test VM and install the sops key, in one command.
 #
-#   SOPS_KEY=~/sops-mainframe ./scripts/vm.sh          # key from your password manager
-#   SOPS_KEY=~/sops-mainframe ./scripts/vm.sh --fresh   # wipe the VM disk first
+#   SOPS_KEY=~/age-mainframe.txt ./scripts/vm.sh          # key from your password manager
+#   SOPS_KEY=~/age-mainframe.txt ./scripts/vm.sh --fresh   # wipe the VM disk first
 #
 # Everything lives in $VM_DIR (default ~/vm-test): result symlink, disk, console log.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 vm_dir="${VM_DIR:-$HOME/vm-test}"
-keyfile="${SOPS_KEY:-$HOME/sops-mainframe}"
+keyfile="${SOPS_KEY:-$HOME/age-mainframe.txt}"
 pass="${VM_PASS:-changeme}"
 port="${VM_PORT:-2222}"
 fresh=0
@@ -46,19 +46,19 @@ for _ in $(seq 1 90); do
 done
 
 echo "==> installing the sops key"
-local_fp="$(ssh-keygen -y -f "$keyfile" | cut -d" " -f1,2)"
-cat "$keyfile" | vmssh 'cat > ~/sops-mainframe && chmod 600 ~/sops-mainframe'
-remote_fp="$(vmssh 'ssh-keygen -y -f ~/sops-mainframe | cut -d" " -f1,2' 2>/dev/null || echo MISSING)"
+local_fp="$(nix shell nixpkgs#age -c age-keygen -y "$keyfile" 2>/dev/null || echo BAD-KEY)"
+cat "$keyfile" | vmssh 'cat > ~/age-mainframe.txt && chmod 600 ~/age-mainframe.txt'
+remote_fp="$(vmssh 'nix shell nixpkgs#age -c age-keygen -y ~/age-mainframe.txt' 2>/dev/null || echo MISSING)"
 if [ "$local_fp" != "$remote_fp" ]; then
   echo "key copy failed or was mangled:" >&2
   echo "  local:  $local_fp" >&2
   echo "  remote: $remote_fp" >&2
   exit 1
 fi
-echo "    key fingerprint ok: ${local_fp:0:40}…"
+echo "    key ok: ${local_fp:0:30}…"
 
 echo "==> mainframe-secrets"
-vmssh "echo $pass | sudo -S mainframe-secrets ~/sops-mainframe" 2>&1 | sed -E 's/^\[sudo\] .*//' || true
+vmssh "echo $pass | sudo -S mainframe-secrets ~/age-mainframe.txt" 2>&1 | sed -E 's/^\[sudo\] .*//' || true
 
 echo
 echo "==> status"
