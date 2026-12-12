@@ -29,6 +29,8 @@ in
     "d /home/top/Projects 0755 top users -"
     "d /home/top/.pi 0755 top users -"
     "d /home/top/.pi/agent 0755 top users -"
+    # Pi's web search talks to the host-side SearXNG now; `C` = create if missing
+    "C /home/top/.pi/agent/web-search.json 0644 top users - ${./pi-web-search.json}"
   ];
 
   home-manager.users.top.virtualisation.quadlet.containers.pichamber = {

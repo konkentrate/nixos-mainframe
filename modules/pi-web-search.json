@@ -1,0 +1,15 @@
+{
+  "provider": "searxng",
+  "searxngBaseUrl": "http://host.containers.internal:8888",
+  "webSearch": {
+    "allowedProviders": [
+      "searxng"
+    ]
+  },
+  "ssrf": {
+    "allowRanges": [
+      "169.254.1.2/32",
+      "10.88.0.1/32"
+    ]
+  }
+}
