@@ -11,7 +11,7 @@
 # /home/top/.ssh/sops-mainframe and MUST be copied to your password manager.
 # After a reinstall, restore it there before the first rebuild.
 keys:
-  - &mainframe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDf10S8B+X4ST/TwdCOWxiEkJkfTfzKaR/12pEZ1uqDO
+  - &mainframe ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMA2+YFpF6IQJwePgPX1ooOqwpBPYuZO8KxVui/INiRx sops-mainframe
 
 creation_rules:
   - path_regex: secrets/[^/]+\.yaml$
