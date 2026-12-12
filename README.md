@@ -55,75 +55,40 @@ that one file. Removing the line removes the service; what remains is its state 
 
 ## Secrets
 
-`sops-nix`, one file: `secrets/secrets.yaml`, encrypted to `~/.ssh/sops-mainframe` — an SSH key
-used as an age identity. Decrypted at boot into `/run/secrets/*`.
+**Nothing to set up.** On first boot `mainframe-secrets` (a oneshot in
+`modules/secrets.nix`) generates every secret on the machine and writes:
+
+| What | Where |
+|---|---|
+| Authelia JWT / session / storage keys, users db (argon2) | `/var/lib/secrets/authelia/` |
+| SearXNG key, PiChamber password, Deadlock id, llama-swap key | `/var/lib/secrets/*.env` |
+| **Readable credentials** (Authelia + PiChamber passwords) | `/root/mainframe-credentials.txt`, also printed on the console |
 
 ```bash
-sops secrets/secrets.yaml          # edit
-sops -d secrets/secrets.yaml       # inspect
+sudo cat /root/mainframe-credentials.txt        # after first boot
+sudo ls /var/lib/secrets
 ```
 
-**Keep a copy of that key outside the machine.** It cannot be regenerated; without it the
-encrypted secrets are unrecoverable.
+Nothing is encrypted or committed, no key is transferred, and no service can start
+before its secret exists (the unit is ordered before them).
 
-### The key
+**Backup** = copy `/root/mainframe-credentials.txt` and `/var/lib/secrets`. A reinstall
+generates fresh secrets — new passwords, new keys — which is fine as long as you update
+whatever talks to the machine (PiChamber bookmarks, Deadlock account id).
 
-Each machine generates its own age key at first boot (`sops-keygen`), and logs its **public** half:
-
-```bash
-journalctl -u sops-keygen --no-pager | grep age1
-```
-
-Add that line to `.sops.yaml`, then re-encrypt from the machine that holds the old key:
-
-```bash
-sops updatekeys secrets/secrets.yaml
-```
-
-First boot therefore goes: boot → read one line → update `.sops.yaml` → rebuild. No private key ever
-leaves the machine it belongs to.
-
-**Do back up the private key once**, or a dead disk means unrecoverable secrets:
-
-```bash
-sudo cat /var/lib/sops-nix/key.txt      # store this in your password manager
-```
-
-Bringing an existing key instead (VM only, or a rebuild of the same host):
-
-```bash
-SOPS_KEY=~/age-mainframe.txt ./scripts/vm.sh     # VM, one command
-sudo mainframe-secrets /tmp/age-mainframe.txt    # any machine
-sudo mainframe-secrets --show                    # print this machine's recipient
-```
-
-**Real machine**, unattended: seed the key at install time so first boot already has secrets:
-
-```bash
-mkdir -p seed/var/lib/sops-nix
-cp ~/age-mainframe.txt seed/var/lib/sops-nix/key.txt
-chmod 600 seed/var/lib/sops-nix/key.txt
-nixos-anywhere --flake .#mainframe --extra-files ./seed ... root@mainframe
-```
-
-### If services were already failing
-
-```bash
-sudo systemctl restart searx-init authelia-main
-systemctl --user restart deadlook pichamber      # as top, XDG_RUNTIME_DIR=/run/user/1000
-```
+Want them in git later? That's when sops-nix or agenix earns its place; until then this
+is one less moving part.
 
 ## First boot
 
 ```bash
-passwd                    # bootstrap password is "changeme"
+passwd                                   # bootstrap password is "changeme"
+sudo cat /root/mainframe-credentials.txt # Authelia + PiChamber passwords
+sudo systemctl --failed                  # expect only hardware-specific failures
 ```
 
-Then install the sops key — `sudo mainframe-secrets` (prompted by the login motd) or seed it
-during the install, see [Secrets](#secrets). Until then, every service that reads a secret fails.
-
-Then per service: torsher → add trackers in its setup; llama-swap → write `/srv/llm/config.yaml`
-and fetch models/engines into `/srv/llm/{models,engines}`.
+Then per service: torsher → add trackers in its setup; llama-swap → write
+`/srv/llm/config.yaml` and fetch models/engines into `/srv/llm/{models,engines}`.
 
 ## Daily
 

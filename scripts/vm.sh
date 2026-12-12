@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Build + boot the test VM and install the sops key, in one command.
+# Build + boot the test VM in one command.
 #
-#   SOPS_KEY=~/age-mainframe.txt ./scripts/vm.sh          # key from your password manager
-#   SOPS_KEY=~/age-mainframe.txt ./scripts/vm.sh --fresh   # wipe the VM disk first
+#   ./scripts/vm.sh            # boot, reusing the disk
+#   ./scripts/vm.sh --fresh    # wipe the disk => secrets are regenerated
 #
 # Everything lives in $VM_DIR (default ~/vm-test): result symlink, disk, console log.
+# Secrets are generated inside the VM on first boot; they are printed at the end.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
