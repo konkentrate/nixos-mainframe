@@ -1,8 +1,9 @@
 { config, lib, pkgs, ... }:
 
 {
-  # RTX 3060 x2 + Vega iGPU. The iGPU drives the console; both 3060s are
-  # compute/gaming. NVIDIA open modules are fine on Ampere.
+  # Two RTX 3060s + Vega iGPU. The iGPU drives the console and 1080p transcode;
+  # card #0 games, card #1 serves inference and NVENC. Open modules are fine on
+  # Ampere. CDI advertises both by index and by UUID.
   services.xserver.videoDrivers = [ "nvidia" ];
 
   hardware.nvidia = {
@@ -35,7 +36,10 @@
       RemainAfterExit = true;
     };
     script = ''
-      ${config.hardware.nvidia.package}/bin/nvidia-smi -pl 150 || true
+      # applies to every card; ~5% throughput for flatter spikes and a quieter box
+      for i in $(seq 0 $(($(${config.hardware.nvidia.package}/bin/nvidia-smi --list-gpus | wc -l) - 1))); do
+        ${config.hardware.nvidia.package}/bin/nvidia-smi -i "$i" -pl 150 || true
+      done
     '';
   };
 }

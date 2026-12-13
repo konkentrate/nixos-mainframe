@@ -49,9 +49,10 @@
   };
 
   # ------------------------------------------------------------------ llama-swap
-  # Owns both 3060s. Groups:
-  #   big/*   → both cards (--split-mode layer). Unloaded before a game session.
-  #   small/* → CUDA_VISIBLE_DEVICES=1, stays available while gaming.
+  # Owns both 3060s. In config.yaml, split the model list in two:
+  #   big/*   → both cards (--split-mode layer), unloaded before a game session
+  #   small/* → CUDA_VISIBLE_DEVICES=1, so it stays available while card #0 games
+  # Card #1 is also what torsher uses for NVENC (media.nix), by UUID.
   home-manager.users.top.virtualisation.quadlet.containers.llama-swap = {
     autoStart = true;
 

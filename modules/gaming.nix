@@ -45,9 +45,12 @@
     ${pkgs.curl}/bin/curl -fsS -X POST http://127.0.0.1:8080/unload || true
   '';
 
-  # Gamescope may pick the first DRM card, which can be the iGPU.
-  # Check `ls -l /dev/dri/by-path/` and pin the 3060 if the wrong one is chosen.
-  # environment.sessionVariables.WLR_DRM_DEVICES = "/dev/dri/card1";
+  # With two 3060s + the iGPU, gamescope picks the first DRM card it finds.
+  # Pin the card that drives the TV; check which is which with
+  #   ls -l /dev/dri/by-path/
+  # environment.sessionVariables.WLR_DRM_DEVICES = "/dev/dri/card0";
+  #
+  # Inference keeps working on the other card: see modules/ai.nix (small/*).
 
   # Steam must exist for the session's user; programs.steam.enable adds it.
   # Non-Steam/torrented games: install via lutris or protontricks, then add

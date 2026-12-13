@@ -21,11 +21,15 @@
       image = "ghcr.io/konkentrate/torsher:beta";
       publishPorts = [ "127.0.0.1:8081:8080" ];
       userns = "keep-id";
-      # transcoding: torsher probes encoders itself (services/media/accel.ts) and
-      # prefers a GPU one. Today it sees the iGPU via VAAPI. When card #2 is in,
-      # add its CDI device and pick the encoder in playback settings:
-      #   devices = [ "/dev/dri" "nvidia.com/gpu=1" ];
-      devices = [ "/dev/dri" ];
+      # Transcoding: torsher probes encoders itself (services/media/accel.ts) and
+      # prefers a GPU one. Three devices are exposed:
+      #   /dev/dri                     iGPU (VAAPI) — 1080p
+      #   GPU-e93cf1dd-…               card #2 (NVENC) — 4K, and it stays free while gaming
+      # Address it by UUID, not index: PCIe enumeration reorders, UUIDs do not.
+      devices = [
+        "/dev/dri"
+        "nvidia.com/gpu=GPU-e93cf1dd-83ff-d881-8e3b-17a420265615"
+      ];
 
       environments = {
         PUID = "1000";

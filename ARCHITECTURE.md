@@ -12,6 +12,19 @@ Config lives in git, data lives on the second disk.
 4. **Rootless podman, uid 1000.** Containers publish to `127.0.0.1`; nothing binds publicly.
 5. **State on disk, secrets in sops, config in git.** Nothing in between.
 
+## Hardware
+
+| | |
+|---|---|
+| CPU / RAM | Ryzen 5 5600G · 46 GiB · zram swap |
+| GPU #0 | RTX 3060 12G — console/games, inference when idle |
+| GPU #1 | RTX 3060 12G — inference always, NVENC transcode (addressed by UUID) |
+| iGPU | Vega — console, 1080p transcode |
+| Disks | Samsung 860 EVO (btrfs, OS) · Intenso SSD (ext4, `/srv`) |
+
+Devices are referenced by `by-id` (disks) and UUID (GPUs), never `/dev/sda` or card index —
+the two disks already swapped names once without anything breaking.
+
 ## Layers
 
 | Layer | Where | Removed by |
@@ -40,7 +53,7 @@ password manager or the encrypted secrets are lost forever.
 | Caddy | host | `:443` — the only public listener |
 | Authelia | host | `auth.` — 2FA in front of every hostname |
 | torsher | container | `tor.` — media, own torrent client |
-| llama-swap | container | internal — GPU inference, both 3060s |
+| llama-swap | container | internal — GPU inference, both 3060s (card #1 also NVENC) |
 | SearXNG | host | internal — search for PiChamber |
 | PiChamber | container | `pi.` — the agent workspace |
 | Cockpit | host | `cockpit.` — control plane: every unit, log, container |
