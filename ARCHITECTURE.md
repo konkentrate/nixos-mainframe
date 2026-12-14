@@ -46,7 +46,23 @@ No backups: nothing here is worth restoring. **Git is the backup.**
 Exception: the sops key (`~/.ssh/sops-mainframe`) cannot be regenerated — keep a copy in your
 password manager or the encrypted secrets are lost forever.
 
-## Services (when their module is enabled)
+## Blocks
+
+```
+platform   nvidia · snapshots · vm-test
+edge       caddy · authelia
+ai         inference (llama-swap) · search (SearXNG) · workspace (PiChamber)
+media      torsher
+ops        cockpit · deadlock
+gaming     greetd · gamescope · steam (off)
+```
+
+A block is a directory whose `default.nix` imports its pieces; a piece is one file that owns
+its config, secret, route and state. Enabling/disabling happens only in import lists — there
+is no separate enable-flag machinery to learn, and forgetting to disable a piece is visible
+as one commented line.
+
+## Services (when their block is enabled)
 
 | Service | Form | Route |
 |---|---|---|

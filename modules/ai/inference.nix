@@ -1,8 +1,7 @@
-# Inference + search. Both internal-only: no public route.
+# Inference block: llama-swap on both 3060s, internal only (no public route).
 #
-# llama-swap's config is state, not config: the tuning scripts rewrite it, models
-# are added and dropped there. It lives at /srv/llm/config.yaml and is created on
-# the box, not tracked in git.
+# config.yaml is state, not config — the tuning scripts rewrite it and models come
+# and go. It lives at /srv/llm/config.yaml and is created on the box.
 {
   config,
   lib,
@@ -11,7 +10,6 @@
 }:
 
 {
-
   # bind-mount sources must exist before the containers start
   systemd.tmpfiles.rules = [
     "z /var/lib/secrets/llama-swap.env 0640 top users -"
@@ -21,32 +19,8 @@
     "d /srv/llm/cache 0755 top root -"
     # llama-swap refuses to start without a config; give it a valid empty one.
     # `C` copies only if missing, so a real config is never overwritten.
-    "C /srv/llm/config.yaml 0644 top root - ${./llama-swap-default.yaml}"
+    "C /srv/llm/config.yaml 0644 top root - ${../llama-swap-default.yaml}"
   ];
-
-  # ------------------------------------------------------------------ SearXNG
-  # Stateless (DynamicUser). Used by PiChamber as its web_search backend.
-  services.searx = {
-    enable = true;
-    environmentFile = "/var/lib/secrets/searx.env";
-
-    settings = {
-      use_default_settings = true;
-      general.instance_name = "Mainframe";
-
-      server = {
-        port = 8888;
-        bind_address = "127.0.0.1";
-        secret_key = "@SEARX_SECRET_KEY@"; # substituted from the env file
-        limiter = false;
-      };
-
-      search.formats = [
-        "html"
-        "json"
-      ];
-    };
-  };
 
   # ------------------------------------------------------------------ llama-swap
   # Owns both 3060s. In config.yaml, split the model list in two:

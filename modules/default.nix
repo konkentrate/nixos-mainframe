@@ -1,15 +1,12 @@
-# Enabled modules. Comment a line out to drop that service.
-# Core host (boot, network, sshd, podman) always runs.
+# Blocks, top to bottom. Comment a block to remove that capability entirely;
+# comment lines inside a block to remove one piece of it.
 {
   imports = [
-    ./nvidia.nix       # NVIDIA drivers + CDI — required by ./ai.nix
-    # ./gaming.nix       # Steam Game Mode, gamescope, controllers
-    ./ingress.nix      # Caddy + Authelia (2FA for the public hostnames)
-    ./ai.nix           # llama-swap (GPU inference) + SearXNG
-    ./media.nix        # torsher (media server)
-    ./agents.nix       # PiChamber
-    ./ops.nix          # Cockpit + Deadlook
-    ./snapshots.nix    # btrfs snapshots + monthly scrub
-    ./vm-test.nix      # QEMU test-VM settings (ssh :2222, cockpit :9091)
+    ./platform   # nvidia drivers + CDI, btrfs snapshots, test-VM settings
+    ./edge       # Caddy + Authelia (TLS, 2FA, routing)
+    ./ai         # llama-swap · SearXNG · PiChamber
+    ./media      # torsher
+    ./ops        # Cockpit · Deadlock
+    # ./gaming   # Steam Game Mode, gamescope, controllers — off until the TV exists
   ];
 }

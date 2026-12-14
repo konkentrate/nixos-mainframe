@@ -4,24 +4,39 @@ Mainframe as code: a headless NixOS server. The base system is just **boot + net
 podman** — every service is an opt-in module you uncomment when you want it.
 
 ```
-flake.nix                     inputs: nixpkgs, home-manager, sops-nix, disko, quadlet-nix
+flake.nix                     inputs: nixpkgs, home-manager, disko, quadlet-nix
 hosts/mainframe/
-  default.nix                 base host: nix, boot, firewall, sshd, user, podman, sops
+  default.nix                 base host: nix, boot, firewall, sshd, user, podman
   hardware.nix                /srv mount, microcode, initrd modules
   disko.nix                   sda layout (DESTRUCTIVE, install only)
-modules/                      opt-in — nothing here is imported by default
-  nvidia.nix                  NVIDIA drivers + CDI          (needed by ai.nix)
-  gaming.nix                  Steam Game Mode, gamescope, controllers
-  ingress.nix                 Caddy + Authelia (2FA, TLS)
-  ai.nix                      llama-swap (GPU inference) + SearXNG
-  media.nix                   torsher
-  agents.nix                  PiChamber
-  ops.nix                     Cockpit + Deadlook
-  snapshots.nix               btrfs snapshots + monthly scrub
-  vm-test.nix                 QEMU test-VM ports/memory
+modules/
+  default.nix                 the block list — comment a block to drop a capability
+  platform/                   nvidia + CDI · btrfs snapshots · test-VM settings
+  edge/                       Caddy + Authelia (TLS, 2FA, every route)
+  ai/                         llama-swap · SearXNG · PiChamber  ← one block
+    inference.nix               llama-swap on both 3060s
+    search.nix                  SearXNG
+    workspace.nix               PiChamber
+  media/                      torsher
+  ops/                        Cockpit · Deadlock
+  gaming.nix                  Steam Game Mode, gamescope, controllers (off for now)
+  secrets.nix                 first-boot secret generation (imported by the host)
 home/top.nix                  shell, git, packages
-secrets/secrets.yaml          sops-encrypted secrets
 ```
+
+Three levels, all the same mechanic — a list of imports:
+
+```nix
+# modules/default.nix  → which capabilities this machine has
+imports = [ ./platform ./edge ./ai ./media ./ops ];
+
+# modules/ai/default.nix  → which pieces of the AI block
+imports = [ ./inference.nix ./search.nix ./workspace.nix ];
+```
+
+Comment a line, rebuild, that piece is gone. Each leaf module owns its own config, its
+secret reference, its route and its state directory — so "remove llama-swap" is one line
+here plus `rm -rf /srv/llm`.
 
 ## Install
 
