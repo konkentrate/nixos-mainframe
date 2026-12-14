@@ -42,11 +42,6 @@
                 mountpoint = "/var/log";
                 mountOptions = [ "compress=zstd" ];
               };
-              # snapshots of the OS, not of Bulk data (/srv is a separate disk)
-              "/.snapshots" = {
-                mountpoint = "/.snapshots";
-                mountOptions = [ "compress=zstd" "noatime" ];
-              };
             };
           };
         };
