@@ -24,12 +24,12 @@
     options = "--delete-older-than 14d";
   };
 
-  system.autoUpgrade = {
-    enable = true;
-    flake = "/home/top/Projects/nixos-mainframe";
-    flags = [ "--update-input" "nixpkgs" ];
-    dates = "Sun 04:00";
-  };
+  # No autoUpgrade: the repo is private and does not live on the server.
+  # Deploy from your laptop instead:
+  #   nixos-rebuild switch --flake .#mainframe \
+  #     --target-host top@mainframe --use-remote-sudo --build-host localhost
+  # Enable again once you clone the repo onto the box (needs a deploy key).
+  system.autoUpgrade.enable = false;
 
   # nvidia driver and steam are unfree
   nixpkgs.config.allowUnfree = true;

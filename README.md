@@ -49,8 +49,9 @@ nix build .#nixosConfigurations.mainframe.config.system.build.vm
 nixos-anywhere --flake .#mainframe --generate-hardware-config \
   nixos-generate-config ./hosts/mainframe/hardware.nix root@mainframe
 
-# 3. or from the box itself
-sudo nixos-rebuild switch --flake .#mainframe
+# 3. or, after the install, from your laptop (no repo needed on the server)
+nixos-rebuild switch --flake .#mainframe \
+  --target-host top@mainframe --use-remote-sudo --build-host localhost
 ```
 
 ## Enabling a service

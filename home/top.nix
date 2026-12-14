@@ -8,7 +8,8 @@
   programs.fish = {
     enable = true;
     shellAbbrs = {
-      rebuild = "sudo nixos-rebuild switch --flake ~/Projects/nixos-mainframe#mainframe";
+      # only if you clone the repo onto the server
+      rebuild = "sudo nixos-rebuild switch --flake ~/nixos-mainframe#mainframe";
       gaming = "sudo systemctl start greetd";
       server = "sudo systemctl stop greetd";
       q = "systemctl --user status 'container-*' --no-pager";
